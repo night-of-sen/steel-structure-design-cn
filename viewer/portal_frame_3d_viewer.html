@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>钢结构 3D 初步设计平台 v3.0.1 · 多体系 / 动态选截面 / 双规范 / IFC4</title>
+  <title>钢结构 3D 初步设计平台 v3.1 · 零外链国内极速版 · 多体系 / 动态选截面 / IFC4</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M6 24V12l10-6 10 6v12M6 12h20M16 6v18' stroke='%23ffffff' stroke-width='2.2' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="../vendor/tailwindcss.js"></script>
+  <script src="../vendor/three.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -45,7 +44,7 @@
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h1 id="header-title" class="text-sm font-bold text-slate-900 tracking-tight truncate">钢结构 3D 初步设计平台 v3.0</h1>
+          <h1 id="header-title" class="text-sm font-bold text-slate-900 tracking-tight truncate">钢结构 3D 初步设计平台 v3.1</h1>
           <span id="header-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">ASCE 7-22 ↔ GB 50017</span>
         </div>
         <p id="header-sub" class="text-[11px] text-slate-500 truncate">门式刚架 · 跨度 30m · 柱距 8m×6跨 · 檐高 9m · 10t 吊车</p>
@@ -60,27 +59,27 @@
       <button type="button" data-view="top" class="view-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-transparent hover:bg-slate-100">顶视</button>
       <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
       <button type="button" id="btn-export-ifc" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-1 shadow-sm" title="一键导出当前体系的标准 IFC4 BIM 模型 (含双规范与验算 Pset)">
-        <i data-lucide="boxes" class="w-3.5 h-3.5"></i>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
         <span>导出IFC4</span>
       </button>
       <button type="button" id="btn-export-json" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出双规范工程量与验算清单 (JSON)">
-        <i data-lucide="file-json" class="w-3.5 h-3.5 text-blue-600"></i>
+        <svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"/><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1"/></svg>
         <span class="hidden md:inline">BOM</span>
       </button>
       <button type="button" id="btn-export-obj" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出 3D 网格模型 (.obj)">
-        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
+        <svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span class="hidden md:inline">OBJ</span>
       </button>
       <button type="button" id="btn-export-brief" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出初步设计计算简报 (.txt)">
-        <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-600"></i>
+        <svg class="w-3.5 h-3.5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
         <span class="hidden xl:inline">简报</span>
       </button>
       <button type="button" id="btn-copy-link" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="复制当前参数的直驱分享链接">
-        <i data-lucide="link" class="w-3.5 h-3.5 text-indigo-600"></i>
+        <svg class="w-3.5 h-3.5 shrink-0 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         <span class="hidden xl:inline">分享</span>
       </button>
       <button type="button" id="btn-toggle-panel" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-800 hover:bg-slate-200 flex items-center gap-1">
-        <i data-lucide="panel-right" class="w-3.5 h-3.5"></i>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
         <span class="hidden sm:inline">面板</span>
       </button>
     </div>
@@ -90,7 +89,7 @@
   <aside id="left-controls" class="fixed left-3 bottom-3 z-20 glass-panel rounded-xl p-3 w-64 max-w-[calc(100vw-24px)] hidden sm:block">
     <div class="flex items-center justify-between mb-2">
       <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-        <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-600"></i>
+        <svg class="w-3.5 h-3.5 shrink-0 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         构件图层与工程量
       </span>
       <button type="button" id="btn-reset-layers" class="text-[11px] text-blue-600 hover:underline">全显</button>
@@ -176,7 +175,7 @@
       <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-2">
         <div class="flex items-center justify-between">
           <label for="input-nl-prompt" class="font-bold text-indigo-950 flex items-center gap-1.5">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <svg class="w-3.5 h-3.5 shrink-0 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
             文字需求一键生成
           </label>
           <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">自动识别体系</span>
@@ -315,7 +314,7 @@
       <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-[11px] text-emerald-950 space-y-1.5">
         <div class="font-bold flex items-center justify-between">
           <span class="flex items-center gap-1.5">
-            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             荷载驱动选截面与校核
           </span>
           <span id="live-stress-badge" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">σ/f 0.72 OK</span>
@@ -333,7 +332,7 @@
       </div>
 
       <div id="member-empty" class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 space-y-2">
-        <i data-lucide="mouse-pointer-click" class="w-5 h-5 mx-auto text-slate-400"></i>
+        <svg class="w-5 h-5 mx-auto text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 9 5 12 1.8-5.2L21 14Z"/><path d="M7.2 2.2 8 5.1"/><path d="m5.1 8-2.9-.8"/><path d="M14 4.1 12 6"/><path d="m6 12-1.9 2"/></svg>
         <p class="font-medium text-slate-700">点击 3D 模型中任意钢构件</p>
         <p>查看动态选出的双规范截面、估算应力比与施工构造要求</p>
         <div id="quick-pick-container" class="flex flex-wrap justify-center gap-1.5 pt-2"></div>
@@ -362,7 +361,7 @@
         </div>
 
         <div id="card-arrow" class="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-          <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
           <span id="m-ratio-badge">荷载驱动动态选型</span>
         </div>
 
@@ -381,7 +380,7 @@
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
           <div class="font-semibold text-slate-800 flex items-center gap-1.5">
-            <i data-lucide="wrench" class="w-3.5 h-3.5 text-slate-600"></i>
+            <svg class="w-3.5 h-3.5 shrink-0 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
             验算与加工构造要点
           </div>
           <p id="m-notes" class="text-[11px] text-slate-600 leading-relaxed"></p>
@@ -2167,7 +2166,6 @@
     // Step 1: Always boot UI, URL params, city loads & dynamic engineering sizing first!
     applyUrlParams();
     syncControlsFromParams();
-    if (window.lucide) { try { window.lucide.createIcons(); } catch (_) {} }
 
     // Step 2: Initialize 3D WebGL safely (with automatic multi-CDN fallback if Three.js missed)
     if (init3DEngine()) {
@@ -2177,12 +2175,7 @@
       startAnimateLoop();
     } else {
       rebuildStructure();
-      if (typeof THREE === "undefined") {
-        loadThreeFallbackCDN([
-          "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
-          "https://unpkg.com/three@0.128.0/build/three.min.js"
-        ], 0);
-      }
+      if (typeof THREE === "undefined") { show3DFallback("本地 vendor/three.min.js 未加载，请确认仓库 vendor 目录完整。"); }
     }
   </script>
 </body>
