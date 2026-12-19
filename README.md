@@ -1,31 +1,27 @@
-# 涉外与本土钢结构全流程设计套件 (`steel-structure-design-cn` v2.1)
+# 钢结构 3D 初步设计平台与国标转化套件 (`steel-structure-design-cn` v3.0)
 
-面向国内结构设计人员的涉外与本土钢结构全流程设计套件，集成 **AI Agent Skill**、**中国及全球 27 城风雪震荷载换算 CLI**、**纯前端参数化 3D 门式刚架建模与 IFC4 导出平台**，以及 **豆包 / 扣子（Coze）URL 直驱接入方案**。
+面向国内结构设计人员的涉外与本土钢结构全流程工具，纯浏览器运行（可直接开启 GitHub Pages 在线使用），集成了 **多体系 3D 参数化建模**、**荷载驱动动态选截面与初算验算**、**双规范属性映射**、**标准 IFC4 导出** 与 **27 城风雪震换算 CLI**。
 
-## v2.1 核心能力
+## v3.0 核心升级
 
-1. **网页内自然语言一键生成 + URL 参数直驱 (`index.html` & `viewer/portal_frame_3d_viewer.html`)**
-   - 网页内直接输入一句需求（如 `哈尔滨 36米跨 柱距7.5m 8跨 檐高10m 20吨吊车`），毫秒级解析并重建 3D 钢结构模型、含钢量统计与国标校核提示。
-   - 支持 **URL 参数直驱**（`?city=harbin&span=36&bay=7.5&bays=8&eave=10&slope=10&crane=20` 或 `?q=哈尔滨36米跨...`）与一键「分享链接」，让**豆包、扣子（Coze）、Kimi、DeepSeek、ChatGPT** 等外部 AI 无需后端即可直接驱动 3D 网页展现。
-   - 内置 **25 个中国及全球重点城市**风/雪/震荷载库，严格遵循四大工程构造规则：屋面檩条垂直于屋面斜梁腹板、山墙端面全高度（含三角形山墙区）墙梁、所有抗风柱底部独立混凝土基础短柱与柱脚底板、纵向刚性系杆仅布置于屋脊与两侧檐口。
-2. **纯浏览器标准 IFC4 (`.ifc`) 导出**
-   - 点击 **导出IFC4** 即可在浏览器端直接生成标准 ISO-10303-21 STEP `.ifc` 文件（含实心挤出截面与 `Pset_LocalCodeAnnotation` / `Pset_GBMapping` 双规范属性集），可直接导入 Tekla Structures、Revit、Bonsai / BlenderBIM 或 FreeCAD；同时支持导出 **OBJ** 与 **BOM (JSON)**。
-3. **27 城荷载数据库与确定性换算 CLI (`skills/steel-structure-design-cn/scripts/code_converter.py`)**
-   - 支持中英文城市查询及美标/欧标/日标/澳标向中国国标（GB 50009 / GB 50017 / GB 50011 / GB 55001 / GB 51022）的确定性风压、雪压、钢材牌号与地震加速度换算。
-4. **豆包 / 扣子智能体一键配置指南 (`DOUBAO_COZE_GUIDE.md`)**
-   - 内置可直接复制粘贴的系统提示词、URL 协议表与 `iframe` 嵌入代码，5 分钟即可在豆包发布你的 3D 钢结构设计智能体。
+1. **三大主流钢结构体系一键切换（支持自然语言与 URL 直驱）**
+   - **单跨 / 双跨 / 三跨门式刚架**：含中柱、端头变截面加腋、梁柱端板、吊车牛腿、隅撑、锚栓柱脚底板，并严格遵循屋面檩条垂直斜梁腹板、山墙全高墙梁、抗风柱独立基础短柱及屋脊/檐口/天沟系杆四大规则。
+   - **多层钢框架结构（2–6 层）**：HW/箱型钢柱 + 主次钢梁 + 压型钢板组合楼承板 + 外圈层间 X 形抗侧支撑，支持办公/研发/重载厂房楼面活荷载切换。
+   - **大跨度钢桁架屋盖（24–60 m）**：圆钢管上下弦与 Warren/Pratt 腹杆、支承柱、屋面水平支撑、桁架间竖向支撑与柱间 X 支撑。
+2. **荷载驱动的动态选截面与初步设计验算**
+   - 内置 **25 个中国及全球重点城市**风/雪/震数据库，按 GB 50009 / GB 50017 / GB 50011 / GB 51022 自动初算弯矩、轴力、柱顶位移与挠度，动态匹配真实国标型钢（HN/HM/HW/箱型/圆管）与美标等效截面，实时显示应力比与控制工况。
+3. **完整工程量统计与多格式交付**
+   - 拆分主钢、次钢、节点板与高强螺栓（8%）、单位含钢量（`kg/m²`）及**防腐/防火涂装展开面积（`m²`）**。
+   - 支持纯浏览器一键导出 **标准 IFC4 (`.ifc`)**、**双规范 BOM (`.json`)**、**3D 网格 (`.obj`)** 与 **初步设计计算简报 (`.txt`)**。
 
-## 快速开始
+## 在线访问（GitHub Pages）
 
-### 1. 开启在线网站（GitHub Pages）
-在仓库 **Settings → Pages → Branch** 选择 `main` 与 `/ (root)` 保存，即可访问：
+开启仓库 **Settings → Pages → Branch: `main` / `(root)`** 后，即可直接访问：
 `https://night-of-sen.github.io/steel-structure-design-cn/`
 
-### 2. 运行荷载与规范换算脚本
-```bash
-python3 skills/steel-structure-design-cn/scripts/code_converter.py city --list
-python3 skills/steel-structure-design-cn/scripts/code_converter.py city --query 休斯顿
-python3 skills/steel-structure-design-cn/scripts/code_converter.py wind --speed 58 --avg 3s --return-period 700
-```
+支持 URL 直驱示例：
+- 多跨门刚：`?system=portal&city=harbin&spans=2&span=24&bay=7.5&bays=6&eave=10&slope=10&crane=20`
+- 多层钢框架：`?system=frame&city=shanghai&floors=4&floorh=4.2&xspans=3&bay=8&bays=5&live=3.5`
+- 大跨钢桁架：`?system=truss&city=tokyo&span=48&bay=8&bays=6&eave=12&trussh=3.4`
 
-> **工程合规声明**：本工具及 AI 辅助计算结果仅用于前期方案构思、荷载估算与三维可视化示意；正式施工图设计、结构计算书及加工详图须由具备资质的一级注册结构工程师结合项目地质勘察报告及最新现行规范独立复核并签章。
+> **工程合规声明**：本平台荷载换算、截面初选、应力比估算及 IFC4 输出仅用于前期方案构思、造价估算与三维示意；正式施工图设计、有限元包络分析及加工详图须由具备资质的一级注册结构工程师结合地质勘察报告及最新现行规范独立复核并签章。
