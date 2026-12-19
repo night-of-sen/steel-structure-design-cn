@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>30m 跨度单层门式刚架钢结构 3D 双规范模型 (ASCE/AISC ↔ GB)</title>
+  <title>参数化门式刚架钢结构 3D 双规范设计与 IFC4 导出平台 (ASCE/EN ↔ GB)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -11,25 +11,14 @@
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     * { box-sizing: border-box; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: #f1f5f9;
-      color: #0f172a;
+      background: #f1f5f9; color: #0f172a;
     }
-    #viewport {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-      touch-action: none;
-    }
+    #viewport { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     #viewport:active { cursor: grabbing; }
     .glass-panel {
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.93);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -38,19 +27,10 @@
     .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
-    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-    .pill-btn {
-      transition: all 0.16s ease;
-    }
-    .pill-btn.active {
-      background: #0f172a;
-      color: #ffffff;
-      border-color: #0f172a;
-    }
-    #hover-tooltip {
-      pointer-events: none;
-      transition: opacity 0.12s ease;
-    }
+    .pill-btn { transition: all 0.16s ease; }
+    .pill-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    #hover-tooltip { pointer-events: none; transition: opacity 0.12s ease; }
+    input[type="range"] { accent-color: #0f172a; }
   </style>
 </head>
 <body class="relative select-none">
@@ -71,20 +51,20 @@
 
   <!-- Top Bar -->
   <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-    <!-- Brand & Project Title -->
+    <!-- Brand & Dynamic Project Subtitle -->
     <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto max-w-full">
       <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
         <i data-lucide="box" class="w-4 h-4"></i>
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="text-sm font-bold text-slate-900 truncate">单层门式刚架钢结构 3D 双规范模型</h1>
-          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+          <h1 class="text-sm font-bold text-slate-900 truncate">门式刚架钢结构 3D 参数化双规范平台</h1>
+          <span id="badge-code-pair" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
             AISC 360 ↔ GB 50017
           </span>
         </div>
-        <p class="text-[11px] text-slate-500 truncate">
-          跨度 30.0m · 柱距 8.0m×6跨 (48m) · 檐高 9.0m · 坡度 1:10 · 10t 吊车
+        <p id="header-summary" class="text-[11px] text-slate-500 truncate">
+          休斯顿 · 跨度 30.0m · 柱距 8.0m×6跨 (48m) · 檐高 9.0m · 坡度 1:10 · 10t 吊车
         </p>
       </div>
     </div>
@@ -96,112 +76,234 @@
       <button type="button" data-view="side" class="view-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-transparent hover:bg-slate-100">侧立面</button>
       <button type="button" data-view="top" class="view-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-transparent hover:bg-slate-100">顶视</button>
       <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
-      <button type="button" id="btn-export-json" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出 IFC 双规范属性清单 (JSON)">
+      <button type="button" id="btn-export-ifc" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-1 shadow-sm" title="一键导出标准 IFC4 BIM 模型 (含双规范 Pset，可直接导入 Tekla/Revit)">
+        <i data-lucide="boxes" class="w-3.5 h-3.5"></i>
+        <span>导出IFC4</span>
+      </button>
+      <button type="button" id="btn-export-json" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出双规范属性清单 (JSON)">
         <i data-lucide="file-json" class="w-3.5 h-3.5 text-blue-600"></i>
-        <span class="hidden md:inline">导出BOM</span>
+        <span class="hidden md:inline">BOM</span>
       </button>
       <button type="button" id="btn-export-obj" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="导出 3D 网格模型 (.obj)">
         <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
-        <span class="hidden md:inline">导出OBJ</span>
+        <span class="hidden md:inline">OBJ</span>
+      </button>
+      <button type="button" id="btn-copy-link" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1" title="复制当前参数的直驱分享链接 (可供豆包/外部网页调用)">
+        <i data-lucide="link" class="w-3.5 h-3.5 text-indigo-600"></i>
+        <span class="hidden lg:inline">分享链接</span>
       </button>
       <button type="button" id="btn-toggle-panel" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-800 hover:bg-slate-200 flex items-center gap-1">
         <i data-lucide="panel-right" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">属性面板</span>
+        <span class="hidden sm:inline">面板</span>
       </button>
     </div>
   </header>
 
-  <!-- Left Floating Layer & Style Controls -->
-  <aside id="left-controls" class="fixed left-3 bottom-3 z-20 glass-panel rounded-xl p-3 w-60 max-w-[calc(100vw-24px)] hidden sm:block">
+  <!-- Left Floating Layer & Steel Tonnage Controls -->
+  <aside id="left-controls" class="fixed left-3 bottom-3 z-20 glass-panel rounded-xl p-3 w-64 max-w-[calc(100vw-24px)] hidden sm:block">
     <div class="flex items-center justify-between mb-2">
       <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
         <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-600"></i>
-        构件图层与着色
+        构件图层与用钢统计
       </span>
       <button type="button" id="btn-reset-layers" class="text-[11px] text-blue-600 hover:underline">全显</button>
     </div>
 
-    <div class="space-y-1.5 text-xs mb-3" id="layer-toggles">
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
+    <!-- Live Steel Estimate Strip -->
+    <div class="grid grid-cols-2 gap-1.5 mb-2.5 text-[11px]">
+      <div class="rounded-lg bg-slate-900 text-white px-2 py-1.5">
+        <div class="text-[10px] text-slate-400">估算总用钢量</div>
+        <div id="stat-total-ton" class="font-bold font-mono text-amber-300">0.0 t</div>
+      </div>
+      <div class="rounded-lg bg-slate-100 border border-slate-200 px-2 py-1.5">
+        <div class="text-[10px] text-slate-500">单位含钢量</div>
+        <div id="stat-kg-m2" class="font-bold font-mono text-slate-900">0.0 kg/m²</div>
+      </div>
+    </div>
+
+    <div class="space-y-1 text-xs mb-2.5" id="layer-toggles">
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
         <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#2563eb]"></span>主刚架 (柱/梁)</span>
         <input type="checkbox" data-layer="frame" checked class="accent-slate-900 rounded" />
       </label>
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
-        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#d97706]"></span>吊车梁 (10t)</span>
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
+        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#d97706]"></span>吊车梁</span>
         <input type="checkbox" data-layer="crane" checked class="accent-slate-900 rounded" />
       </label>
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
         <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#0d9488]"></span>山墙抗风柱</span>
         <input type="checkbox" data-layer="windCol" checked class="accent-slate-900 rounded" />
       </label>
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
-        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#64748b]"></span>屋面与墙面檩条</span>
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
+        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#64748b]"></span>屋面与山墙/侧墙檩条</span>
         <input type="checkbox" data-layer="purlin" checked class="accent-slate-900 rounded" />
       </label>
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
-        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#e11d48]"></span>支撑与刚性系杆</span>
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
+        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#e11d48]"></span>支撑与屋脊/檐口系杆</span>
         <input type="checkbox" data-layer="bracing" checked class="accent-slate-900 rounded" />
       </label>
-      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-1 rounded">
+      <label class="flex items-center justify-between cursor-pointer hover:bg-slate-50 px-1.5 py-0.5 rounded">
         <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-[#94a3b8]"></span>基础短柱与轴网</span>
         <input type="checkbox" data-layer="grid" checked class="accent-slate-900 rounded" />
       </label>
     </div>
 
     <div class="pt-2 border-t border-slate-200/80">
-      <div class="text-[11px] font-semibold text-slate-500 mb-1.5">着色模式</div>
       <div class="grid grid-cols-3 gap-1">
         <button type="button" data-color="type" class="color-btn pill-btn active py-1 rounded-md text-[11px] font-medium border border-slate-200">按构件</button>
         <button type="button" data-color="grade" class="color-btn pill-btn py-1 rounded-md text-[11px] font-medium border border-slate-200">按钢号</button>
         <button type="button" data-color="wire" class="color-btn pill-btn py-1 rounded-md text-[11px] font-medium border border-slate-200">线框</button>
       </div>
     </div>
-    <div class="mt-2.5 pt-2 border-t border-slate-200/80 text-[10px] text-slate-500 leading-relaxed">
-      左键拖动旋转 · 右键/Shift拖动平移 · 滚轮缩放 · <strong class="text-slate-700">点击任意构件查双标属性</strong>
-    </div>
   </aside>
 
-  <!-- Right Dual-Code Inspector Panel -->
+  <!-- Right 3-Tab Engineering Panel -->
   <aside id="inspector-panel" class="fixed top-20 right-3 bottom-3 z-20 w-80 sm:w-96 max-w-[calc(100vw-24px)] glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-200">
     <!-- Tabs -->
     <div class="flex border-b border-slate-200 bg-slate-50/80 px-2 pt-2 gap-1 shrink-0">
-      <button type="button" data-tab="member" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-slate-900 text-slate-900 bg-white">
-        构件双规范属性
+      <button type="button" data-tab="params" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-slate-900 text-slate-900 bg-white">
+        参数与城市
+      </button>
+      <button type="button" data-tab="member" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+        构件双规范
       </button>
       <button type="button" data-tab="loads" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-800">
-        荷载与规范换算
+        荷载换算
       </button>
     </div>
 
-    <!-- Tab 1: Member Dual-Code Inspector -->
-    <div id="tab-member" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3">
-      <!-- Code Mode Switcher -->
+    <!-- Tab 1: Live Parametric Design & Global City Selector -->
+    <div id="tab-params" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 text-xs">
+      <!-- Natural Language Quick Generator (v2.1 + URL Deep Link) -->
+      <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="input-nl-prompt" class="font-bold text-indigo-950 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+            文字需求一键生成
+          </label>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">v2.1 URL直驱</span>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="input-nl-prompt" type="text" placeholder="如：哈尔滨 36米跨 柱距7.5m 8跨 檐高10m 20吨吊车" class="flex-1 min-w-0 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          <button type="button" id="btn-nl-generate" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shrink-0 shadow-sm">生成</button>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" data-preset="哈尔滨 36米跨 柱距7.5m 8跨 檐高10m 1:10 20吨吊车" class="nl-preset-btn px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[10px] text-indigo-800 hover:bg-indigo-100">哈尔滨36m/20t</button>
+          <button type="button" data-preset="利雅得 24米跨 柱距6m 总长48m 檐高8m 1:15 无吊车" class="nl-preset-btn px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[10px] text-indigo-800 hover:bg-indigo-100">利雅得24m/无吊车</button>
+          <button type="button" data-preset="汉堡 30米跨 柱距7.5m 6跨 檐高9m 1:12 10吨吊车" class="nl-preset-btn px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[10px] text-indigo-800 hover:bg-indigo-100">汉堡30m/10t</button>
+        </div>
+        <div id="nl-parse-status" class="hidden text-[11px] leading-snug text-indigo-900 bg-white/80 rounded-lg px-2 py-1.5 border border-indigo-100"></div>
+      </div>
+
+      <!-- Global City Selector -->
+      <div class="rounded-xl bg-blue-50/60 border border-blue-200 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="input-city" class="font-bold text-blue-900">项目地点 (内置全球/中国风雪库)</label>
+          <span id="city-code-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">ASCE 7-22</span>
+        </div>
+        <select id="input-city" class="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <div id="city-quick-loads" class="grid grid-cols-3 gap-1.5 text-[11px]">
+          <div class="bg-white rounded-md p-1.5 border border-blue-100 text-center">
+            <div class="text-[10px] text-slate-500">国标风压 w₀</div>
+            <div id="q-w0" class="font-bold text-blue-900 font-mono">0.65</div>
+          </div>
+          <div class="bg-white rounded-md p-1.5 border border-blue-100 text-center">
+            <div class="text-[10px] text-slate-500">基本雪压 s₀</div>
+            <div id="q-s0" class="font-bold text-blue-900 font-mono">0.00</div>
+          </div>
+          <div class="bg-white rounded-md p-1.5 border border-blue-100 text-center">
+            <div class="text-[10px] text-slate-500">推荐钢号</div>
+            <div id="q-grade" class="font-bold text-emerald-700 font-mono">Q355C</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Geometry Sliders -->
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-900">门式刚架实时几何参数</span>
+          <button type="button" id="btn-reset-params" class="text-[11px] text-blue-600 hover:underline">恢复默认</button>
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">单跨跨度 (Span)</span><strong id="val-span" class="font-mono text-slate-900">30.0 m</strong></div>
+          <input id="input-span" type="range" min="15" max="42" step="1" value="30" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">标准柱距 (Bay)</span><strong id="val-bay" class="font-mono text-slate-900">8.0 m</strong></div>
+          <input id="input-bay" type="range" min="6" max="10" step="0.5" value="8" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">纵向跨数 (Bays)</span><strong id="val-bays" class="font-mono text-slate-900">6 跨 (总长 48.0 m)</strong></div>
+          <input id="input-bays" type="range" min="3" max="10" step="1" value="6" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-slate-600">檐口高度 (Eave)</span><strong id="val-eave" class="font-mono text-slate-900">9.0 m</strong></div>
+          <input id="input-eave" type="range" min="6" max="14" step="0.5" value="9" class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div>
+            <label for="input-slope" class="block text-[11px] text-slate-600 mb-1">屋面坡度</label>
+            <select id="input-slope" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium">
+              <option value="0.1" selected>1:10 (5.71°)</option>
+              <option value="0.0833">1:12 (4.76°)</option>
+              <option value="0.0667">1:15 (3.81°)</option>
+              <option value="0.05">1:20 (2.86°)</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-crane" class="block text-[11px] text-slate-600 mb-1">桥式吊车 (A5)</label>
+            <select id="input-crane" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium">
+              <option value="0">无吊车</option>
+              <option value="5">5 t 吊车</option>
+              <option value="10" selected>10 t 吊车</option>
+              <option value="15">15 t 吊车</option>
+              <option value="20">20 t 吊车</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Constructability & Audit Status -->
+      <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-[11px] text-emerald-950 space-y-1">
+        <div class="font-bold flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+          实时构造与国标边界校核
+        </div>
+        <div id="live-audit-notes" class="leading-relaxed text-slate-700"></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Member Dual-Code Inspector -->
+    <div id="tab-member" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 hidden">
       <div class="flex items-center justify-between bg-slate-100 p-1 rounded-lg">
         <button type="button" data-code-mode="both" class="code-mode-btn flex-1 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-sm">双标对照</button>
         <button type="button" data-code-mode="gb" class="code-mode-btn flex-1 py-1 rounded-md text-[11px] font-semibold text-slate-600">仅看国标 (GB)</button>
         <button type="button" data-code-mode="us" class="code-mode-btn flex-1 py-1 rounded-md text-[11px] font-semibold text-slate-600">仅看美标 (AISC)</button>
       </div>
 
-      <!-- Selected Member Header -->
       <div class="rounded-xl bg-slate-900 text-white p-3">
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <span id="prop-id" class="text-sm font-bold text-amber-300">GZ-1</span>
+              <span id="prop-id" class="text-sm font-bold text-amber-300">GZ-1A</span>
               <span id="prop-ifc" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 font-mono">IfcColumn</span>
             </div>
-            <div id="prop-name" class="text-xs text-slate-200 mt-0.5">主刚架钢柱 (轴线 1-A)</div>
+            <div id="prop-name" class="text-xs text-slate-200 mt-0.5">主刚架钢柱</div>
           </div>
-          <span id="prop-length" class="text-xs font-mono bg-slate-800 px-2 py-1 rounded-lg border border-slate-700">L = 9.00 m</span>
+          <span id="prop-length" class="text-xs font-mono bg-slate-800 px-2 py-1 rounded-lg border border-slate-700">L = 8.55 m</span>
         </div>
       </div>
 
-      <!-- US Code Card -->
       <div id="card-us" class="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-            美标原标注 (AISC 360-22 / ASCE 7)
+            美标原标注 (AISC 360-22)
           </span>
           <span id="us-std" class="text-[10px] font-mono text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">AISC 360</span>
         </div>
@@ -212,51 +314,49 @@
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-blue-100">
             <div class="text-[10px] text-slate-500">钢材牌号 / fy</div>
-            <div id="us-grade" class="font-bold text-slate-900 mt-0.5">ASTM A992 (345 MPa)</div>
+            <div id="us-grade" class="font-bold text-slate-900 mt-0.5">ASTM A992</div>
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-blue-100">
             <div class="text-[10px] text-slate-500">截面参数 (Ix / Wx)</div>
-            <div id="us-props" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">87400 cm⁴ / 2884 cm³</div>
+            <div id="us-props" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">-</div>
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-blue-100">
             <div class="text-[10px] text-slate-500">理论线重</div>
-            <div id="us-mass" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">113.1 kg/m</div>
+            <div id="us-mass" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">-</div>
           </div>
         </div>
       </div>
 
-      <!-- Conversion Arrow Banner -->
       <div id="card-arrow" class="flex items-center justify-center gap-2 py-0.5 text-[11px] font-semibold text-emerald-700">
         <div class="h-px flex-1 bg-emerald-200"></div>
-        <span id="conv-ratio" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">Ix 比值 1.24 · Wx 比值 1.25</span>
+        <span id="conv-ratio" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">-</span>
         <div class="h-px flex-1 bg-emerald-200"></div>
       </div>
 
-      <!-- GB Code Card -->
       <div id="card-gb" class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-            中国国标等效转化 (GB 50017 / GB/T 11263)
+            中国国标等效转化 (GB 50017)
           </span>
           <span id="gb-std" class="text-[10px] font-mono text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">GB 50017</span>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="bg-white/90 rounded-lg p-2 border border-emerald-100">
             <div class="text-[10px] text-slate-500">国标等效截面</div>
-            <div id="gb-profile" class="font-bold text-emerald-900 font-mono mt-0.5">HN600×250×12×20</div>
+            <div id="gb-profile" class="font-bold text-emerald-900 font-mono mt-0.5">-</div>
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-emerald-100">
             <div class="text-[10px] text-slate-500">国标牌号 / 设计值 f</div>
-            <div id="gb-grade" class="font-bold text-slate-900 mt-0.5">Q355B (295 MPa)</div>
+            <div id="gb-grade" class="font-bold text-slate-900 mt-0.5">-</div>
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-emerald-100">
             <div class="text-[10px] text-slate-500">国标截面 (Ix / Wx)</div>
-            <div id="gb-props" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">108000 cm⁴ / 3600 cm³</div>
+            <div id="gb-props" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">-</div>
           </div>
           <div class="bg-white/90 rounded-lg p-2 border border-emerald-100">
             <div class="text-[10px] text-slate-500">国标线重 / 差值</div>
-            <div id="gb-mass" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">135.0 kg/m (+21.9)</div>
+            <div id="gb-mass" class="font-semibold text-slate-800 font-mono text-[11px] mt-0.5">-</div>
           </div>
         </div>
         <div class="bg-white/90 rounded-lg p-2.5 border border-emerald-100 text-[11px] text-slate-700 leading-relaxed">
@@ -265,208 +365,188 @@
         </div>
       </div>
 
-      <!-- Quick Member Picker -->
       <div class="pt-1">
         <div class="text-[11px] font-semibold text-slate-500 mb-1.5">快速定位典型构件</div>
-        <div class="flex flex-wrap gap-1.5" id="quick-pickers">
-          <button type="button" data-pick="GZ" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">刚架柱 GZ-1</button>
-          <button type="button" data-pick="GL" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">刚架梁 GL-1</button>
-          <button type="button" data-pick="DCL" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">吊车梁 DCL-1</button>
-          <button type="button" data-pick="KFZ" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">抗风柱 KFZ-1</button>
-          <button type="button" data-pick="LT" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">屋面檩条 LT-1</button>
-          <button type="button" data-pick="XG" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">刚性系杆 XG-1</button>
-          <button type="button" data-pick="ZC" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">柱间支撑 ZC-1</button>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-pick="GZ" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">刚架柱 GZ</button>
+          <button type="button" data-pick="GL" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">刚架梁 GL</button>
+          <button type="button" data-pick="DCL" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">吊车梁 DCL</button>
+          <button type="button" data-pick="KFZ" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">抗风柱 KFZ</button>
+          <button type="button" data-pick="LT" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">屋面/山墙檩条</button>
+          <button type="button" data-pick="XG" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">屋脊/檐口系杆</button>
+          <button type="button" data-pick="ZC" class="pick-btn px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800">柱间/屋面支撑</button>
         </div>
       </div>
     </div>
 
-    <!-- Tab 2: Global Loads & GB Conversion -->
+    <!-- Tab 3: Global Loads & GB Conversion -->
     <div id="tab-loads" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 hidden text-xs">
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
-        <div class="font-bold text-slate-900">1. 几何与体系参数 (GB 51022-2015)</div>
-        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-          <div class="bg-white p-2 rounded border border-slate-200/80"><span class="text-slate-500">单跨跨度：</span><strong>30.0 m</strong></div>
-          <div class="bg-white p-2 rounded border border-slate-200/80"><span class="text-slate-500">柱距 × 跨数：</span><strong>8.0 m × 6</strong></div>
-          <div class="bg-white p-2 rounded border border-slate-200/80"><span class="text-slate-500">檐高 / 脊高：</span><strong>9.0 / 10.5 m</strong></div>
-          <div class="bg-white p-2 rounded border border-slate-200/80"><span class="text-slate-500">屋面坡度：</span><strong>1:10 (5.71°)</strong></div>
-        </div>
-      </div>
-
       <div class="rounded-xl bg-blue-50/60 border border-blue-200 p-3 space-y-2">
-        <div class="font-bold text-blue-900">2. 风荷载口径换算 (ASCE 7 → GB 50009)</div>
-        <div class="text-[11px] text-slate-700 space-y-1">
-          <div>• 美标输入：3 秒阵风极限风速 <strong>55.0 m/s</strong> (Risk Cat II, 700 年 MRI)</div>
-          <div>• 时距换算：除阵风系数 1.43 → 10 分钟平均风速 <strong>38.46 m/s</strong></div>
-          <div>• 重现期折减 (700年 → 50年，折减系数 0.836)：<strong>32.15 m/s</strong></div>
-          <div class="pt-1 text-emerald-800 font-semibold">→ 国标基本风压 w₀ = v₀²/1600 = 0.65 kN/m² (满足 ≥0.30 下限)</div>
-        </div>
+        <div id="loads-city-title" class="font-bold text-blue-900">1. 风雪与地震参数换算</div>
+        <div id="loads-detail-body" class="text-[11px] text-slate-700 space-y-1 leading-relaxed"></div>
       </div>
 
       <div class="rounded-xl bg-emerald-50/60 border border-emerald-200 p-3 space-y-2">
-        <div class="font-bold text-emerald-900">3. 荷载组合对照 (GB 55001-2021 强条)</div>
+        <div class="font-bold text-emerald-900">2. 荷载组合对照 (GB 55001-2021 强条)</div>
         <div class="text-[11px] text-slate-700 space-y-1">
           <div>• 美标 LRFD：<code>1.2D + 1.6L + 0.5S</code> / <code>1.2D + 1.0W + L</code></div>
+          <div>• 欧标 EN 1990：<code>1.35G + 1.5Q₁ + 1.5∑ψ₀i·Qi</code></div>
           <div>• 国标强条：<code>1.3G + 1.5Q₁ + 1.5∑ψci·Qi</code></div>
-          <div>• 吊车边界：10t (A5 级) ≤ 20t，满足 GB 51022 门式刚架适用条件；柱顶位移限值 H/180 (50 mm)。</div>
         </div>
       </div>
 
+      <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-1.5 text-[11px] text-indigo-950">
+        <div class="font-bold">3. IFC4 导出说明</div>
+        <div>点击顶部 <strong>「导出IFC4」</strong> 即可在浏览器本地生成标准 <code>ISO-10303-21 IFC4</code> 文件，包含真实 3D H型钢拉伸几何与双规范属性集（<code>Pset_LocalCodeAnnotation</code> + <code>Pset_GBMapping</code>），可直接拖入 Tekla / Revit / Bonsai / BIMvision 查看。</div>
+      </div>
+
       <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-relaxed">
-        <strong>工程声明：</strong>本 3D 模型与双规范属性用于方案可视化、构件选型与初步提资辅助；正式施工图、节点详图及国内外报审计算书须由具备资质的注册结构工程师复核签章。
+        <strong>工程声明：</strong>本平台输出的 3D 模型、IFC4 文件与双规范换算用于方案可视化与初步提资辅助；正式施工图及报审计算书须由注册结构工程师复核签章。
       </div>
     </div>
   </aside>
 
   <script>
     // =========================================================================
-    // 1. Engineering Dual-Code Catalog (AISC 360-22 <-> GB 50017 / GB/T 11263)
+    // 1. Built-in Global & China Major City Load Database (Synced w/ Python CLI)
+    // =========================================================================
+    const CITY_DB = [
+      { id: "houston",   label: "美国 · 休斯顿 (ASCE 7-22)", code: "ASCE 7-22", speed: 55.0, avg: "3s",    ret: 700, snow: 0.00, temp: -5,  alt: 15,   seismic: "低烈度 (SDC A)" },
+      { id: "miami",     label: "美国 · 迈阿密 (ASCE 7-22)", code: "ASCE 7-22", speed: 78.0, avg: "3s",    ret: 700, snow: 0.00, temp: 5,   alt: 2,    seismic: "低烈度 (SDC A)" },
+      { id: "chicago",   label: "美国 · 芝加哥 (ASCE 7-22)", code: "ASCE 7-22", speed: 47.0, avg: "3s",    ret: 700, snow: 1.20, temp: -25, alt: 182,  seismic: "低烈度 (SDC A/B)" },
+      { id: "seattle",   label: "美国 · 西雅图 (ASCE 7-22)", code: "ASCE 7-22", speed: 44.0, avg: "3s",    ret: 700, snow: 0.96, temp: -8,  alt: 56,   seismic: "高烈度 (SDC D)" },
+      { id: "hamburg",   label: "德国 · 汉堡 (EN 1991)",     code: "EN 1991",   speed: 27.5, avg: "10min", ret: 50,  snow: 0.85, temp: -14, alt: 12,   seismic: "非抗震区" },
+      { id: "munich",    label: "德国 · 慕尼黑 (EN 1991)",   code: "EN 1991",   speed: 22.5, avg: "10min", ret: 50,  snow: 1.45, temp: -18, alt: 519,  seismic: "低烈度" },
+      { id: "paris",     label: "法国 · 巴黎 (EN 1991)",     code: "EN 1991",   speed: 24.0, avg: "10min", ret: 50,  snow: 0.45, temp: -10, alt: 35,   seismic: "极低烈度 (Zone 1)" },
+      { id: "london",    label: "英国 · 伦敦 (EN 1991)",     code: "EN 1991",   speed: 21.5, avg: "10min", ret: 50,  snow: 0.40, temp: -8,  alt: 25,   seismic: "非抗震区" },
+      { id: "tokyo",     label: "日本 · 东京 (JIS/AIJ)",     code: "JIS / AIJ", speed: 34.0, avg: "10min", ret: 50,  snow: 0.60, temp: -5,  alt: 40,   seismic: "极高抗震 (Z=1.0)" },
+      { id: "sydney",    label: "澳大利亚 · 悉尼 (AS/NZS)",  code: "AS/NZS 1170",speed: 45.0,avg: "3s",    ret: 500, snow: 0.00, temp: 4,   alt: 19,   seismic: "低烈度" },
+      { id: "dubai",     label: "阿联酋 · 迪拜 (ASCE/UAE)",  code: "ASCE 7/UAE",speed: 45.0, avg: "3s",    ret: 700, snow: 0.00, temp: 10,  alt: 5,    seismic: "中烈度 (SDC C)" },
+      { id: "beijing",   label: "中国 · 北京 (GB 50009)",    code: "GB 50009",  gbW0: 0.45, snow: 0.40, temp: -15, alt: 44,   seismic: "8度 (0.20g)" },
+      { id: "shanghai",  label: "中国 · 上海 (GB 50009)",    code: "GB 50009",  gbW0: 0.55, snow: 0.20, temp: -5,  alt: 4,    seismic: "7度 (0.10g)" },
+      { id: "guangzhou", label: "中国 · 广州 (GB 50009)",    code: "GB 50009",  gbW0: 0.50, snow: 0.00, temp: 2,   alt: 11,   seismic: "7度 (0.10g)" },
+      { id: "shenzhen",  label: "中国 · 深圳 (GB 50009)",    code: "GB 50009",  gbW0: 0.75, snow: 0.00, temp: 4,   alt: 18,   seismic: "7度 (0.10g)" },
+      { id: "jinan",     label: "中国 · 济南 (GB 50009)",    code: "GB 50009",  gbW0: 0.45, snow: 0.30, temp: -12, alt: 58,   seismic: "7度 (0.10g)" },
+      { id: "qingdao",   label: "中国 · 青岛 (GB 50009)",    code: "GB 50009",  gbW0: 0.60, snow: 0.20, temp: -10, alt: 77,   seismic: "7度 (0.10g)" },
+      { id: "harbin",    label: "中国 · 哈尔滨 (GB 50009)",  code: "GB 50009",  gbW0: 0.55, snow: 0.45, temp: -32, alt: 143,  seismic: "6度 (0.05g)" },
+      { id: "urumqi",    label: "中国 · 乌鲁木齐 (GB 50009)",code: "GB 50009",  gbW0: 0.60, snow: 0.90, temp: -28, alt: 935,  seismic: "8度 (0.20g)" },
+      { id: "haikou",    label: "中国 · 海口 (GB 50009)",    code: "GB 50009",  gbW0: 0.75, snow: 0.00, temp: 8,   alt: 14,   seismic: "8度 (0.30g)" },
+      { id: "chengdu",   label: "中国 · 成都 (GB 50009)",    code: "GB 50009",  gbW0: 0.30, snow: 0.10, temp: -2,  alt: 506,  seismic: "7度 (0.10g)" },
+      { id: "shenyang",  label: "中国 · 沈阳 (GB 50009)",    code: "GB 50009",  gbW0: 0.55, snow: 0.45, temp: -26, alt: 43,   seismic: "7度 (0.10g)" },
+      { id: "lhasa",     label: "中国 · 拉萨 (GB 50009)",    code: "GB 50009",  gbW0: 0.35, snow: 0.25, temp: -16, alt: 3650, seismic: "8度 (0.20g)" },
+      { id: "riyadh",    label: "沙特 · 利雅得 (SBC/ASCE)",  code: "SBC / ASCE 7", speed: 43.0, avg: "3s", ret: 700, snow: 0.00, temp: 4, alt: 612, seismic: "低烈度 (SDC A)" },
+      { id: "hochiminh", label: "越南 · 胡志明 (TCVN/ASCE)", code: "TCVN / ASCE",  speed: 42.0, avg: "3s", ret: 50,  snow: 0.00, temp: 16, alt: 19, seismic: "低烈度" }
+    ];
+
+    function calcCityGB(city) {
+      const quality = city.temp > 0 ? "B" : (city.temp > -20 ? "C" : (city.temp > -40 ? "D" : "E"));
+      if (city.code === "GB 50009") {
+        return { w0: city.gbW0, s0: city.snow, v10: Math.sqrt(city.gbW0 * 1600), quality, rawSummary: `GB 50009 50年基本风压 ${city.gbW0.toFixed(2)} kN/m²` };
+      }
+      const gf = city.avg === "3s" ? 1.43 : 1.0;
+      const cProb = R => Math.sqrt((1 - 0.2 * Math.log(-Math.log(1 - 1 / Math.max(R, 2)))) / (1 - 0.2 * Math.log(-Math.log(0.98))));
+      const ratio = cProb(50) / cProb(city.ret);
+      const v10 = (city.speed / gf) * ratio;
+      const rho = 1.25 * Math.exp(-0.0001 * Math.max(city.alt, 0));
+      const w0 = Math.max(0.30, 0.5 * rho * v10 * v10 / 1000);
+      return {
+        w0: Number(w0.toFixed(2)),
+        s0: city.snow,
+        v10: Number(v10.toFixed(2)),
+        quality,
+        rawSummary: `${city.code} ${city.avg} 风速 ${city.speed} m/s (${city.ret}年) → 折算 10min 50年 ${v10.toFixed(2)} m/s`
+      };
+    }
+
+    // =========================================================================
+    // 2. Dual-Code Engineering Member Catalog
     // =========================================================================
     const MEMBER_SPECS = {
       GZ: {
-        code: "GZ-1",
-        name: "主刚架钢柱",
-        ifcEntity: "IfcColumn",
-        layer: "frame",
-        colorType: 0x2563eb,
-        colorGrade: 0x0ea5e9,
-        usStd: "AISC 360-22",
-        usProfile: "W24X76",
-        usGrade: "ASTM A992 (fy=345 MPa)",
-        usProps: "Ix=87400 cm⁴ / Wx=2884 cm³",
-        usMass: "113.1 kg/m",
-        gbStd: "GB 50017 / GB/T 11263",
-        gbProfile: "HN600×250×12×20",
-        gbGrade: "Q355B (f=295 MPa)",
-        gbProps: "Ix=108000 cm⁴ / Wx=3600 cm³",
-        gbMass: "135.0 kg/m (+21.9)",
+        code: "GZ-1", name: "主刚架钢柱", ifcEntity: "IFCCOLUMN", layer: "frame",
+        colorType: 0x2563eb, colorGrade: 0x0ea5e9, massKgM: 135.0,
+        usStd: "AISC 360-22", usProfile: "W24X76", usGrade: "ASTM A992 (fy=345 MPa)",
+        usProps: "Ix=87400 cm⁴ / Wx=2884 cm³", usMass: "113.1 kg/m",
+        gbStd: "GB 50017 / GB/T 11263", gbProfile: "HN600×250×12×20", gbGradeBase: "Q355", gbF: "295 MPa",
+        gbProps: "Ix=108000 cm⁴ / Wx=3600 cm³", gbMass: "135.0 kg/m (+21.9)",
         ratioText: "Ix 比值 1.236 · Wx 比值 1.248",
-        notes: "翼缘厚 20mm 属 16-40mm 分组，国标抗弯设计值折减至 295 MPa；柱高 9.0m 小于 40ft 集装箱内长 (12.03m)，可整体发运。设 10t 吊车牛腿，柱顶位移按 H/180 控制。"
+        notes: "翼缘厚 20mm 属 16-40mm 分组，国标设计强度折减至 295 MPa；请按当前柱高核对 40ft 集装箱内长 (12.03m) 分段。"
       },
       GL: {
-        code: "GL-1",
-        name: "主刚架屋面斜梁",
-        ifcEntity: "IfcBeam",
-        layer: "frame",
-        colorType: 0x1d4ed8,
-        colorGrade: 0x0ea5e9,
-        usStd: "AISC 360-22",
-        usProfile: "W21X62",
-        usGrade: "ASTM A992 (fy=345 MPa)",
-        usProps: "Ix=55360 cm⁴ / Wx=2081 cm³",
-        usMass: "92.3 kg/m",
-        gbStd: "GB 50017 / GB/T 11263",
-        gbProfile: "HN550×200×10×16",
-        gbGrade: "Q355B (f=305 MPa)",
-        gbProps: "Ix=59100 cm⁴ / Wx=2150 cm³",
-        gbMass: "93.6 kg/m (+1.3)",
+        code: "GL-1", name: "主刚架屋面斜梁", ifcEntity: "IFCBEAM", layer: "frame",
+        colorType: 0x1d4ed8, colorGrade: 0x0ea5e9, massKgM: 93.6,
+        usStd: "AISC 360-22", usProfile: "W21X62", usGrade: "ASTM A992 (fy=345 MPa)",
+        usProps: "Ix=55360 cm⁴ / Wx=2081 cm³", usMass: "92.3 kg/m",
+        gbStd: "GB 50017 / GB/T 11263", gbProfile: "HN550×200×10×16", gbGradeBase: "Q355", gbF: "305 MPa",
+        gbProps: "Ix=59100 cm⁴ / Wx=2150 cm³", gbMass: "93.6 kg/m (+1.3)",
         ratioText: "Ix 比值 1.068 · Wx 比值 1.033",
-        notes: "单坡斜长 15.07m，超过 40ft 集装箱 12.03m 限界，需在跨中反弯点附近增设 10.9S 高强螺栓端板拼接节点；挠度按 GB 51022 L/180 复核，端头加腋区按二级焊缝 20% UT 探伤。"
+        notes: "单坡长度超过 12.03m 时需在反弯点处增设 10.9S 高强螺栓端板拼接节点；挠度按 GB 51022 L/180 复核，端头加腋区二级焊缝探伤。"
       },
       DCL: {
-        code: "DCL-1",
-        name: "10t 吊车梁 (标高 +6.5m)",
-        ifcEntity: "IfcBeam",
-        layer: "crane",
-        colorType: 0xd97706,
-        colorGrade: 0x8b5cf6,
-        usStd: "AISC 360 / AISE",
-        usProfile: "W24X76 + C12X20.7",
-        usGrade: "ASTM A992 (fy=345 MPa)",
-        usProps: "Ix=87400 cm⁴ / Wx=2884 cm³",
-        usMass: "113.1 kg/m (主梁)",
-        gbStd: "GB 50017-2017 第16章",
-        gbProfile: "HN600×250×12×20 (制动板)",
-        gbGrade: "Q355C (0℃冲击功≥27J)",
-        gbProps: "Ix=108000 cm⁴ / Wx=3600 cm³",
-        gbMass: "135.0 kg/m (+21.9)",
-        ratioText: "Ix 比值 1.236 · 疲劳等级升级 Q355C",
-        notes: "直接承受 10t A5 级桥式吊车动力荷载，按 GB 50017 须升级采用 Q355C 保证低温与疲劳韧性；跨度 8.0m 挠度限值 L/600 (13.3mm)，上翼缘与腹板焊缝按二级焊缝检验。"
+        code: "DCL-1", name: "桥式吊车梁", ifcEntity: "IFCBEAM", layer: "crane",
+        colorType: 0xd97706, colorGrade: 0x8b5cf6, massKgM: 135.0,
+        usStd: "AISC 360 / AISE", usProfile: "W24X76 + C12X20.7", usGrade: "ASTM A992 (fy=345 MPa)",
+        usProps: "Ix=87400 cm⁴ / Wx=2884 cm³", usMass: "113.1 kg/m",
+        gbStd: "GB 50017-2017 第16章", gbProfile: "HN600×250×12×20 (制动板)", gbGradeBase: "Q355", gbF: "295 MPa",
+        gbProps: "Ix=108000 cm⁴ / Wx=3600 cm³", gbMass: "135.0 kg/m (+21.9)",
+        ratioText: "Ix 比值 1.236 · 动载疲劳至少 Q355C",
+        notes: "直接承受 A5 级桥式吊车动力荷载，按 GB 50017 至少采用 Q355C 保证低温与疲劳韧性；挠度限值 L/600。"
       },
       KFZ: {
-        code: "KFZ-1",
-        name: "山墙抗风柱",
-        ifcEntity: "IfcColumn",
-        layer: "windCol",
-        colorType: 0x0d9488,
-        colorGrade: 0x0ea5e9,
-        usStd: "AISC 360-22",
-        usProfile: "W12X26",
-        usGrade: "ASTM A992 (fy=345 MPa)",
-        usProps: "Ix=8490 cm⁴ / Wx=547 cm³",
-        usMass: "38.7 kg/m",
-        gbStd: "GB 50017 / GB/T 11263",
-        gbProfile: "HN350×175×7×11",
-        gbGrade: "Q355B (f=305 MPa)",
-        gbProps: "Ix=13600 cm⁴ / Wx=775 cm³",
-        gbMass: "49.6 kg/m (+10.9)",
+        code: "KFZ-1", name: "山墙抗风柱 (含独立短柱基础)", ifcEntity: "IFCCOLUMN", layer: "windCol",
+        colorType: 0x0d9488, colorGrade: 0x0ea5e9, massKgM: 49.6,
+        usStd: "AISC 360-22", usProfile: "W12X26", usGrade: "ASTM A992 (fy=345 MPa)",
+        usProps: "Ix=8490 cm⁴ / Wx=547 cm³", usMass: "38.7 kg/m",
+        gbStd: "GB 50017 / GB/T 11263", gbProfile: "HN350×175×7×11", gbGradeBase: "Q355", gbF: "305 MPa",
+        gbProps: "Ix=13600 cm⁴ / Wx=775 cm³", gbMass: "49.6 kg/m (+10.9)",
         ratioText: "Ix 比值 1.602 · Wx 比值 1.417",
-        notes: "柱顶与山墙刚架梁采用长圆孔弹簧板滑动连接，仅传递水平风荷载不传递竖向屋面荷载；平面外按墙梁间距设置隅撑减少计算长度。"
+        notes: "柱底配置独立混凝土短柱基础与柱脚底板；柱顶与山墙刚架梁采用长圆孔弹簧板滑动连接，仅传递水平风荷载。"
       },
       LT: {
-        code: "LT-1",
-        name: "屋面 / 墙面 C/Z 型檩条",
-        ifcEntity: "IfcMember",
-        layer: "purlin",
-        colorType: 0x64748b,
-        colorGrade: 0x0ea5e9,
-        usStd: "AISI S100",
-        usProfile: "Z200×75×20×2.5",
-        usGrade: "ASTM A653 Gr.50 (345 MPa)",
-        usProps: "Ix=682 cm⁴ / Wx=68.2 cm³",
-        usMass: "7.85 kg/m",
-        gbStd: "GB 50018 / GB/T 6723",
-        gbProfile: "Z200×70×20×2.5 (连续搭接)",
-        gbGrade: "Q355B 镀锌 Z275",
-        gbProps: "Ix=665 cm⁴ / Wx=66.5 cm³",
-        gbMass: "7.65 kg/m (-0.2)",
-        ratioText: "截面等效 97.5% · 8m跨设双道拉条",
-        notes: "柱距 8.0m 时必须采用连续搭接 Z 型檩条并设置两道直拉条 + 斜拉条 + 撑杆，防止风吸力作用下下翼缘失稳；冷弯薄壁型钢按 GB 50018 有效截面法验算。"
+        code: "LT-1", name: "屋面 / 山墙 / 侧墙冷弯檩条", ifcEntity: "IFCMEMBER", layer: "purlin",
+        colorType: 0x64748b, colorGrade: 0x0ea5e9, massKgM: 7.65,
+        usStd: "AISI S100", usProfile: "Z200×75×20×2.5", usGrade: "ASTM A653 Gr.50",
+        usProps: "Ix=682 cm⁴ / Wx=68.2 cm³", usMass: "7.85 kg/m",
+        gbStd: "GB 50018 / GB/T 6723", gbProfile: "Z200×70×20×2.5 (镀锌 Z275)", gbGradeBase: "Q355", gbF: "305 MPa",
+        gbProps: "Ix=665 cm⁴ / Wx=66.5 cm³", gbMass: "7.65 kg/m (-0.2)",
+        ratioText: "屋面檩条腹板垂直于屋面梁 · 含山墙檩条",
+        notes: "屋面檩条严格按坡度法向垂直于刚架斜梁布置；柱距 ≥7.5m 时采用连续搭接 Z 型檩条并设双道拉条与撑杆。"
       },
       XG: {
-        code: "XG-1",
-        name: "屋面纵向刚性系杆",
-        ifcEntity: "IfcMember",
-        layer: "bracing",
-        colorType: 0xe11d48,
-        colorGrade: 0x10b981,
-        usStd: "AISC 360-22",
-        usProfile: "HSS 5.563×0.258",
-        usGrade: "ASTM A500-B (fy=290 MPa)",
-        usProps: "Ix=612 cm⁴ / i=4.76 cm",
-        usMass: "21.7 kg/m",
-        gbStd: "GB 50017 / GB/T 8162",
-        gbProfile: "Φ140×5.0 无缝钢管",
-        gbGrade: "Q235B (f=215 MPa)",
-        gbProps: "Ix=484 cm⁴ / i=4.78 cm",
-        gbMass: "16.6 kg/m (-5.1)",
-        ratioText: "回转半径等效 · 长细比 λ=167 ≤ 200",
-        notes: "纵向通长设置于屋脊及檐口，与屋面水平支撑共同构成纵向传力体系；受压长细比 λ=800/4.78=167，满足 GB 51022 刚性系杆 λ≤200 限值。"
+        code: "XG-1", name: "屋脊 / 檐口通长刚性系杆", ifcEntity: "IFCMEMBER", layer: "bracing",
+        colorType: 0xe11d48, colorGrade: 0x10b981, massKgM: 16.6,
+        usStd: "AISC 360-22", usProfile: "HSS 5.563×0.258", usGrade: "ASTM A500-B (fy=290 MPa)",
+        usProps: "Ix=612 cm⁴ / i=4.76 cm", usMass: "21.7 kg/m",
+        gbStd: "GB 50017 / GB/T 8162", gbProfile: "Φ140×5.0 无缝钢管", gbGradeBase: "Q235", gbF: "215 MPa",
+        gbProps: "Ix=484 cm⁴ / i=4.78 cm", gbMass: "16.6 kg/m (-5.1)",
+        ratioText: "仅屋脊及两侧檐口通长布置 · λ ≤ 200",
+        notes: "仅在屋脊与两侧檐口设通长刚性系杆，与首尾跨屋面水平支撑共同构成纵向刚性传力路径。"
       },
       ZC: {
-        code: "ZC-1",
-        name: "柱间 / 屋面交叉支撑",
-        ifcEntity: "IfcMember",
-        layer: "bracing",
-        colorType: 0xf43f5e,
-        colorGrade: 0x10b981,
-        usStd: "AISC 360-22",
-        usProfile: "Rod Ø1\" / L3×3×1/4",
-        usGrade: "ASTM A36 (fy=250 MPa)",
-        usProps: "A=5.07 cm² (拉杆)",
-        usMass: "3.98 kg/m",
-        gbStd: "GB 51022 / GB 50017",
-        gbProfile: "Φ25 张紧圆钢 / 2L75×6",
-        gbGrade: "Q235B (f=215 MPa)",
-        gbProps: "A=4.91 cm² (圆钢)",
-        gbMass: "3.85 kg/m (-0.1)",
+        code: "ZC-1", name: "柱间 / 屋面交叉支撑", ifcEntity: "IFCMEMBER", layer: "bracing",
+        colorType: 0xf43f5e, colorGrade: 0x10b981, massKgM: 3.85,
+        usStd: "AISC 360-22", usProfile: "Rod Ø1\" / L3×3×1/4", usGrade: "ASTM A36 (fy=250 MPa)",
+        usProps: "A=5.07 cm²", usMass: "3.98 kg/m",
+        gbStd: "GB 51022 / GB 50017", gbProfile: "Φ25 张紧圆钢 / 2L75×6", gbGradeBase: "Q235", gbF: "215 MPa",
+        gbProps: "A=4.91 cm²", gbMass: "3.85 kg/m (-0.1)",
         ratioText: "首尾跨布置 · 有吊车区采用型钢支撑",
-        notes: "因设 10t 桥式吊车，柱间下柱支撑须采用型钢 (角钢/槽钢) 而非圆钢拉条，并配置花篮螺栓预张紧；纵向温度区段长度 48m 满足首尾双跨支撑布置要求。"
+        notes: "有桥式吊车时柱间下柱支撑采用型钢支撑而非圆钢拉条；长向总长超过 60m 时需在中部增设一道柱间与屋面支撑。"
       }
     };
 
     // =========================================================================
-    // 2. Three.js Scene Setup (Light Studio Engineering Theme)
+    // 3. Three.js Scene & Dynamic Parametric State
     // =========================================================================
+    const params = {
+      cityId: "houston",
+      span: 30,
+      bay: 8,
+      numBays: 6,
+      eaveH: 9,
+      slope: 0.1,
+      craneTon: 10
+    };
+
     const canvas = document.getElementById("viewport");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -476,35 +556,30 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xeef2f6);
-    scene.fog = new THREE.Fog(0xeef2f6, 95, 220);
+    scene.fog = new THREE.Fog(0xeef2f6, 110, 260);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 500);
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 400);
-
-    // Lighting
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.88);
-    hemiLight.position.set(0, 50, 0);
+    hemiLight.position.set(0, 60, 0);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-    dirLight.position.set(35, 52, 32);
+    dirLight.position.set(40, 58, 36);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 10;
-    dirLight.shadow.camera.far = 140;
-    const d = 42;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.far = 180;
+    const sd = 55;
+    dirLight.shadow.camera.left = -sd; dirLight.shadow.camera.right = sd;
+    dirLight.shadow.camera.top = sd; dirLight.shadow.camera.bottom = -sd;
     dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
 
     const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
-    fillLight.position.set(-30, 20, -25);
+    fillLight.position.set(-35, 22, -30);
     scene.add(fillLight);
 
-    // Layer Groups
     const layers = {
       frame: new THREE.Group(),
       crane: new THREE.Group(),
@@ -515,167 +590,41 @@
     };
     Object.values(layers).forEach(g => scene.add(g));
 
-    const interactiveMeshes = [];
-    const bomRecords = [];
+    let interactiveMeshes = [];
+    let bomRecords = [];
+    let ifcMembers = [];
+    let selectedGroup = null;
+    let currentColorMode = "type";
 
-    // =========================================================================
-    // 3. True H-Section & Member Geometry Builders
-    // =========================================================================
-    function createHBeamMesh(length, H, B, tw, tf, specKey, label, extraMeta) {
-      const group = new THREE.Group();
-      const spec = MEMBER_SPECS[specKey];
-      const mat = new THREE.MeshStandardMaterial({
-        color: spec.colorType,
-        metalness: 0.35,
-        roughness: 0.42
-      });
-
-      // Build H-section along Y axis from 0 to length (or centered)
-      const webGeo = new THREE.BoxGeometry(H - 2 * tf, length, tw);
-      const flgGeo = new THREE.BoxGeometry(tf, length, B);
-
-      const web = new THREE.Mesh(webGeo, mat);
-      const flg1 = new THREE.Mesh(flgGeo, mat);
-      const flg2 = new THREE.Mesh(flgGeo, mat);
-      flg1.position.x = (H - tf) / 2;
-      flg2.position.x = -(H - tf) / 2;
-
-      [web, flg1, flg2].forEach(m => {
-        m.castShadow = true;
-        m.receiveShadow = true;
-        m.userData = {
-          specKey,
-          label,
-          length,
-          parentGroup: group,
-          baseColor: spec.colorType,
-          gradeColor: spec.colorGrade,
-          ...(extraMeta || {})
-        };
-        interactiveMeshes.push(m);
-        group.add(m);
-      });
-
-      group.userData = { specKey, label, length, mat, meshes: [web, flg1, flg2] };
-      bomRecords.push({
-        memberId: label,
-        specCode: spec.code,
-        name: spec.name,
-        ifcEntity: spec.ifcEntity,
-        length_m: Number(length.toFixed(2)),
-        Pset_LocalCodeAnnotation: {
-          DesignCode: spec.usStd,
-          LocalProfile: spec.usProfile,
-          LocalMaterialGrade: spec.usGrade
-        },
-        Pset_GBMapping: {
-          TargetCode: spec.gbStd,
-          GBEquivalentProfile: spec.gbProfile,
-          GBEquivalentMaterial: spec.gbGrade
-        }
-      });
-      return group;
-    }
-
-    function createBeamBetween(p1, p2, H, B, tw, tf, specKey, label, isRod, sectionUp) {
-      const dir = new THREE.Vector3().subVectors(p2, p1);
-      const len = dir.length();
-      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-
-      if (isRod) {
-        const spec = MEMBER_SPECS[specKey];
-        const mat = new THREE.MeshStandardMaterial({
-          color: spec.colorType,
-          metalness: 0.4,
-          roughness: 0.35
-        });
-        const geo = new THREE.CylinderGeometry(H / 2, H / 2, len, 10);
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.copy(mid);
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-        mesh.castShadow = true;
-        mesh.userData = {
-          specKey,
-          label,
-          length: len,
-          parentGroup: mesh,
-          baseColor: spec.colorType,
-          gradeColor: spec.colorGrade,
-          mat,
-          meshes: [mesh]
-        };
-        interactiveMeshes.push(mesh);
-        bomRecords.push({
-          memberId: label,
-          specCode: spec.code,
-          name: spec.name,
-          ifcEntity: spec.ifcEntity,
-          length_m: Number(len.toFixed(2)),
-          Pset_LocalCodeAnnotation: { DesignCode: spec.usStd, LocalProfile: spec.usProfile, LocalMaterialGrade: spec.usGrade },
-          Pset_GBMapping: { TargetCode: spec.gbStd, GBEquivalentProfile: spec.gbProfile, GBEquivalentMaterial: spec.gbGrade }
-        });
-        return mesh;
-      }
-
-      const hGroup = createHBeamMesh(len, H, B, tw, tf, specKey, label);
-      hGroup.position.copy(mid);
-      if (sectionUp) {
-        const yAxis = dir.clone().normalize();
-        const xAxis = sectionUp.clone().projectOnPlane(yAxis).normalize();
-        const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
-        const rotMat = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
-        hGroup.quaternion.setFromRotationMatrix(rotMat);
-      } else {
-        hGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-      }
-      return hGroup;
-    }
-
-    // =========================================================================
-    // 4. Build 30m Span x 8m Bay (6 Bays = 48m) x 9m Eave Portal Frame
-    // =========================================================================
-    const SPAN = 30.0;
-    const HALF_SPAN = SPAN / 2; // 15.0 m
-    const BAY = 8.0;
-    const NUM_BAYS = 6;
-    const TOTAL_LEN = BAY * NUM_BAYS; // 48.0 m
-    const EAVE_H = 9.0;
-    const SLOPE = 0.1; // 1:10
-    const RIDGE_H = EAVE_H + HALF_SPAN * SLOPE; // 10.5 m
-    const CRANE_H = 6.5;
-
-    // Ground slab & engineering grid
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92, metalness: 0.0 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
-    ground.receiveShadow = true;
-    layers.grid.add(ground);
-
-    const gridHelper = new THREE.GridHelper(90, 45, 0x94a3b8, 0xdbe2ea);
-    gridHelper.position.y = 0.0;
-    layers.grid.add(gridHelper);
-
-    // Pedestal material
     const concMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
     const plateMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
 
-    // Axis label sprites
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        child.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material && obj.material !== concMat && obj.material !== plateMat) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else {
+              if (obj.material.map) obj.material.map.dispose();
+              obj.material.dispose();
+            }
+          }
+        });
+      }
+    }
+
     function makeAxisBadge(text, bgColor) {
       const c = document.createElement("canvas");
       c.width = 128; c.height = 128;
       const ctx = c.getContext("2d");
       ctx.fillStyle = bgColor || "#0f172a";
-      ctx.beginPath();
-      ctx.arc(64, 64, 52, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "#ffffff";
-      ctx.stroke();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 54px Inter, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 54px Inter, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(text, 64, 66);
       const tex = new THREE.CanvasTexture(c);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
@@ -683,243 +632,461 @@
       return sp;
     }
 
-    // Build 7 Portal Frame Axes (Axis 1 .. Axis 7)
-    for (let i = 0; i <= NUM_BAYS; i++) {
-      const z = -TOTAL_LEN / 2 + i * BAY;
-      const axisNum = i + 1;
-
-      // Axis number marker
-      const badge = makeAxisBadge(String(axisNum), "#1e293b");
-      badge.position.set(-HALF_SPAN - 3.2, 0.9, z);
-      layers.grid.add(badge);
-
-      // Left & Right Main Portal Columns (Grid A: -15m, Grid B: +15m)
-      [-HALF_SPAN, HALF_SPAN].forEach((x, sideIdx) => {
-        const gridLetter = sideIdx === 0 ? "A" : "B";
-        const colId = `GZ-${axisNum}${gridLetter}`;
-
-        // Concrete pedestal + base plate
-        const ped = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 1.1), concMat);
-        ped.position.set(x, 0.2, z);
-        ped.receiveShadow = true;
-        layers.grid.add(ped);
-
-        const basePl = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.55), plateMat);
-        basePl.position.set(x, 0.425, z);
-        layers.frame.add(basePl);
-
-        // Main H-column (HN600x250x12x20)
-        const col = createBeamBetween(
-          new THREE.Vector3(x, 0.45, z),
-          new THREE.Vector3(x, EAVE_H, z),
-          0.62, 0.28, 0.025, 0.035,
-          "GZ", colId, false
-        );
-        layers.frame.add(col);
-
-        // Crane bracket / corbel (牛腿) at Y = CRANE_H - 0.35
-        const inward = sideIdx === 0 ? 1 : -1;
-        const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.24), plateMat);
-        corbel.position.set(x + inward * 0.65, CRANE_H - 0.52, z);
-        corbel.castShadow = true;
-        layers.frame.add(corbel);
-      });
-
-      // Left & Right Pitched Rafters (GL)
-      const leftRafter = createBeamBetween(
-        new THREE.Vector3(-HALF_SPAN, EAVE_H, z),
-        new THREE.Vector3(0, RIDGE_H, z),
-        0.55, 0.22, 0.022, 0.032,
-        "GL", `GL-${axisNum}L`, false
-      );
-      const rightRafter = createBeamBetween(
-        new THREE.Vector3(0, RIDGE_H, z),
-        new THREE.Vector3(HALF_SPAN, EAVE_H, z),
-        0.55, 0.22, 0.022, 0.032,
-        "GL", `GL-${axisNum}R`, false
-      );
-      layers.frame.add(leftRafter, rightRafter);
-
-      // Haunch gussets at eave knees & ridge
-      [-HALF_SPAN + 1.1, HALF_SPAN - 1.1].forEach((hx, idx) => {
-        const haunch = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.42, 0.18), plateMat);
-        haunch.position.set(hx, EAVE_H - 0.18, z);
-        haunch.rotation.z = idx === 0 ? 0.26 : -0.26;
-        layers.frame.add(haunch);
-      });
+    function getActiveQuality() {
+      const city = CITY_DB.find(c => c.id === params.cityId) || CITY_DB[0];
+      return calcCityGB(city).quality;
     }
 
-    // Grid A / B markers
-    const badgeA = makeAxisBadge("A", "#2563eb");
-    badgeA.position.set(-HALF_SPAN, 0.9, TOTAL_LEN / 2 + 3.2);
-    const badgeB = makeAxisBadge("B", "#2563eb");
-    badgeB.position.set(HALF_SPAN, 0.9, TOTAL_LEN / 2 + 3.2);
-    layers.grid.add(badgeA, badgeB);
+    function createBeamBetween(p1, p2, H, B, tw, tf, specKey, label, isRod, sectionUp) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      const spec = MEMBER_SPECS[specKey];
+      const q = specKey === "DCL" ? (getActiveQuality() === "B" ? "C" : getActiveQuality()) : (spec.gbGradeBase === "Q235" ? "B" : getActiveQuality());
+      const gbGradeFull = `${spec.gbGradeBase}${q}`;
 
-    // Gable Wind Columns (Axis 1 & Axis 7 at x = -7.5, 0, +7.5) with concrete foundations & base plates
-    [-TOTAL_LEN / 2, TOTAL_LEN / 2].forEach((z, endIdx) => {
-      const axisName = endIdx === 0 ? "1" : "7";
-      [-7.5, 0, 7.5].forEach((x, idx) => {
-        const topY = EAVE_H + (HALF_SPAN - Math.abs(x)) * SLOPE;
+      // Record exact geometric data for standard IFC4 export
+      const yAxis = dir.clone().normalize();
+      let refDir = sectionUp ? sectionUp.clone().projectOnPlane(yAxis) : new THREE.Vector3(1, 0, 0).projectOnPlane(yAxis);
+      if (refDir.lengthSq() < 1e-6) refDir = new THREE.Vector3(0, 0, 1).projectOnPlane(yAxis);
+      refDir.normalize();
 
-        // Concrete foundation pedestal + steel base plate for wind column
-        const wPed = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.4, 0.95), concMat);
-        wPed.position.set(x, 0.2, z);
-        wPed.receiveShadow = true;
-        layers.grid.add(wPed);
-
-        const wBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.45), plateMat);
-        wBase.position.set(x, 0.42, z);
-        layers.windCol.add(wBase);
-
-        const wCol = createBeamBetween(
-          new THREE.Vector3(x, 0.44, z),
-          new THREE.Vector3(x, topY, z),
-          0.35, 0.18, 0.018, 0.024,
-          "KFZ", `KFZ-${axisName}-${idx + 1}`, false
-        );
-        layers.windCol.add(wCol);
+      ifcMembers.push({
+        label, specKey, ifcEntity: spec.ifcEntity,
+        p1: [p1.x, p1.y, p1.z],
+        dir: [yAxis.x, yAxis.y, yAxis.z],
+        refDir: [refDir.x, refDir.y, refDir.z],
+        length: len, H, B, tw, tf, isRod: !!isRod,
+        usStd: spec.usStd, usProfile: spec.usProfile, usGrade: spec.usGrade,
+        gbStd: spec.gbStd, gbProfile: spec.gbProfile, gbGrade: gbGradeFull
       });
-    });
 
-    // Crane Runway Beams (DCL) along Grid A & Grid B at Y = CRANE_H (vertical web)
-    for (let b = 0; b < NUM_BAYS; b++) {
-      const z1 = -TOTAL_LEN / 2 + b * BAY;
-      const z2 = z1 + BAY;
-      [-HALF_SPAN + 0.85, HALF_SPAN - 0.85].forEach((x, sideIdx) => {
-        const side = sideIdx === 0 ? "A" : "B";
-        const dcl = createBeamBetween(
-          new THREE.Vector3(x, CRANE_H, z1),
-          new THREE.Vector3(x, CRANE_H, z2),
-          0.60, 0.26, 0.024, 0.032,
-          "DCL", `DCL-${side}${b + 1}`, false,
-          new THREE.Vector3(0, 1, 0)
-        );
-        layers.crane.add(dcl);
+      bomRecords.push({
+        memberId: label, specCode: spec.code, name: spec.name, ifcEntity: spec.ifcEntity,
+        length_m: Number(len.toFixed(2)),
+        est_mass_kg: Number((len * spec.massKgM).toFixed(1)),
+        Pset_LocalCodeAnnotation: { DesignCode: spec.usStd, LocalProfile: spec.usProfile, LocalMaterialGrade: spec.usGrade },
+        Pset_GBMapping: { TargetCode: spec.gbStd, GBEquivalentProfile: spec.gbProfile, GBEquivalentMaterial: gbGradeFull }
       });
+
+      if (isRod) {
+        const mat = new THREE.MeshStandardMaterial({ color: spec.colorType, metalness: 0.4, roughness: 0.35 });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(H / 2, H / 2, len, 10), mat);
+        mesh.position.copy(mid);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), yAxis);
+        mesh.castShadow = true;
+        mesh.userData = { specKey, label, length: len, parentGroup: mesh, baseColor: spec.colorType, gradeColor: spec.colorGrade, mat, meshes: [mesh] };
+        interactiveMeshes.push(mesh);
+        return mesh;
+      }
+
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: spec.colorType, metalness: 0.35, roughness: 0.42 });
+      const web = new THREE.Mesh(new THREE.BoxGeometry(H - 2 * tf, len, tw), mat);
+      const flg1 = new THREE.Mesh(new THREE.BoxGeometry(tf, len, B), mat);
+      const flg2 = new THREE.Mesh(new THREE.BoxGeometry(tf, len, B), mat);
+      flg1.position.x = (H - tf) / 2;
+      flg2.position.x = -(H - tf) / 2;
+      [web, flg1, flg2].forEach(m => {
+        m.castShadow = true; m.receiveShadow = true;
+        m.userData = { specKey, label, length: len, parentGroup: group, baseColor: spec.colorType, gradeColor: spec.colorGrade };
+        interactiveMeshes.push(m);
+        group.add(m);
+      });
+      group.userData = { specKey, label, length: len, mat, meshes: [web, flg1, flg2] };
+      group.position.copy(mid);
+      const zAxis = new THREE.Vector3().crossVectors(refDir, yAxis).normalize();
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(refDir, yAxis, zAxis));
+      return group;
     }
-
-    // Roof Purlins (LT) oriented strictly perpendicular to pitched roof rafters
-    const leftRoofNormal = new THREE.Vector3(-SLOPE, 1, 0).normalize();
-    const rightRoofNormal = new THREE.Vector3(SLOPE, 1, 0).normalize();
-    const purlinNormalOffset = 0.55 / 2 + 0.20 / 2; // rafter half-depth + purlin half-depth
-    const purlinSteps = 8; // per slope
-    for (let s = 1; s <= purlinSteps; s++) {
-      const t = s / (purlinSteps + 0.3);
-      const px = HALF_SPAN * t;
-      const rafterY = RIDGE_H - px * SLOPE;
-      [-px, px].forEach((x, sideIdx) => {
-        const normal = sideIdx === 0 ? leftRoofNormal : rightRoofNormal;
-        const cx = x + normal.x * purlinNormalOffset;
-        const cy = rafterY + normal.y * purlinNormalOffset;
-        const pLine = createBeamBetween(
-          new THREE.Vector3(cx, cy, -TOTAL_LEN / 2),
-          new THREE.Vector3(cx, cy, TOTAL_LEN / 2),
-          0.20, 0.08, 0.015, 0.016,
-          "LT", `LT-${sideIdx === 0 ? "L" : "R"}${s}`, false,
-          normal
-        );
-        layers.purlin.add(pLine);
-      });
-    }
-
-    // Side Wall Girts (QLT) at 3 elevations (web perpendicular to side wall)
-    [2.5, 5.0, 7.5].forEach((wy, idx) => {
-      [-HALF_SPAN - 0.38, HALF_SPAN + 0.38].forEach((wx, sideIdx) => {
-        const girt = createBeamBetween(
-          new THREE.Vector3(wx, wy, -TOTAL_LEN / 2),
-          new THREE.Vector3(wx, wy, TOTAL_LEN / 2),
-          0.16, 0.07, 0.014, 0.014,
-          "LT", `QLT-${sideIdx === 0 ? "A" : "B"}${idx + 1}`, false,
-          new THREE.Vector3(sideIdx === 0 ? -1 : 1, 0, 0)
-        );
-        layers.purlin.add(girt);
-      });
-    });
-
-    // Gable End Wall Girts (SQLT) at Axis 1 and Axis 7 (web perpendicular to gable wall)
-    [-TOTAL_LEN / 2, TOTAL_LEN / 2].forEach((gz, endIdx) => {
-      const axisName = endIdx === 0 ? "1" : "7";
-      const outDir = endIdx === 0 ? -1 : 1;
-      const zPos = gz + outDir * 0.24;
-      const gableNormal = new THREE.Vector3(0, 0, outDir);
-      [2.5, 5.0, 7.5, 9.0, 9.75].forEach((gy, idx) => {
-        const maxHalfX = gy <= EAVE_H ? HALF_SPAN : Math.max(0, (RIDGE_H - gy) / SLOPE);
-        if (maxHalfX < 1.0) return;
-        const gGirt = createBeamBetween(
-          new THREE.Vector3(-maxHalfX, gy, zPos),
-          new THREE.Vector3(maxHalfX, gy, zPos),
-          0.16, 0.07, 0.014, 0.014,
-          "LT", `SQLT-${axisName}-${idx + 1}`, false,
-          gableNormal
-        );
-        layers.purlin.add(gGirt);
-      });
-    });
-
-    // Longitudinal Rigid Tie Rods (XG) ONLY at ridge & both eaves (通长设置)
-    [
-      { x: 0, y: RIDGE_H - 0.15, id: "XG-RIDGE" },
-      { x: -HALF_SPAN, y: EAVE_H - 0.15, id: "XG-EAVE-A" },
-      { x: HALF_SPAN, y: EAVE_H - 0.15, id: "XG-EAVE-B" }
-    ].forEach(r => {
-      const rod = createBeamBetween(
-        new THREE.Vector3(r.x, r.y, -TOTAL_LEN / 2),
-        new THREE.Vector3(r.x, r.y, TOTAL_LEN / 2),
-        0.14, 0.14, 0.01, 0.01,
-        "XG", r.id, true
-      );
-      layers.bracing.add(rod);
-    });
-
-    // X-Bracing (Column & Roof) in Bay 1 and Bay 6
-    [0, NUM_BAYS - 1].forEach(b => {
-      const z1 = -TOTAL_LEN / 2 + b * BAY;
-      const z2 = z1 + BAY;
-      const bayTag = b === 0 ? "1" : "6";
-
-      // Column X-bracing (Grid A & Grid B)
-      [-HALF_SPAN, HALF_SPAN].forEach((x, sideIdx) => {
-        const side = sideIdx === 0 ? "A" : "B";
-        // Lower tier (0.5m -> 6.2m) & upper tier (6.5m -> 8.8m)
-        layers.bracing.add(
-          createBeamBetween(new THREE.Vector3(x, 0.5, z1), new THREE.Vector3(x, CRANE_H - 0.3, z2), 0.09, 0.09, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-1`, true),
-          createBeamBetween(new THREE.Vector3(x, 0.5, z2), new THREE.Vector3(x, CRANE_H - 0.3, z1), 0.09, 0.09, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-2`, true),
-          createBeamBetween(new THREE.Vector3(x, CRANE_H + 0.1, z1), new THREE.Vector3(x, EAVE_H - 0.2, z2), 0.07, 0.07, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-3`, true),
-          createBeamBetween(new THREE.Vector3(x, CRANE_H + 0.1, z2), new THREE.Vector3(x, EAVE_H - 0.2, z1), 0.07, 0.07, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-4`, true)
-        );
-      });
-
-      // Roof horizontal X-bracing (Left & Right slopes, 2 panels each)
-      [
-        { x1: -HALF_SPAN, x2: -HALF_SPAN / 2 },
-        { x1: -HALF_SPAN / 2, x2: 0 },
-        { x1: 0, x2: HALF_SPAN / 2 },
-        { x1: HALF_SPAN / 2, x2: HALF_SPAN }
-      ].forEach((seg, segIdx) => {
-        const y1 = EAVE_H + (HALF_SPAN - Math.abs(seg.x1)) * SLOPE;
-        const y2 = EAVE_H + (HALF_SPAN - Math.abs(seg.x2)) * SLOPE;
-        layers.bracing.add(
-          createBeamBetween(new THREE.Vector3(seg.x1, y1, z1), new THREE.Vector3(seg.x2, y2, z2), 0.065, 0.065, 0.01, 0.01, "ZC", `SC-${bayTag}-${segIdx + 1}a`, true),
-          createBeamBetween(new THREE.Vector3(seg.x1, y1, z2), new THREE.Vector3(seg.x2, y2, z1), 0.065, 0.065, 0.01, 0.01, "ZC", `SC-${bayTag}-${segIdx + 1}b`, true)
-        );
-      });
-    });
 
     // =========================================================================
-    // 5. Smooth Custom Orbit / Pan / Zoom Controller
+    // 4. Parametric Rebuild Engine (Preserving All Engineering Rules)
+    // =========================================================================
+    function rebuildStructure() {
+      Object.values(layers).forEach(disposeGroup);
+      interactiveMeshes = [];
+      bomRecords = [];
+      ifcMembers = [];
+      selectedGroup = null;
+
+      const SPAN = params.span;
+      const HALF_SPAN = SPAN / 2;
+      const BAY = params.bay;
+      const NUM_BAYS = params.numBays;
+      const TOTAL_LEN = BAY * NUM_BAYS;
+      const EAVE_H = params.eaveH;
+      const SLOPE = params.slope;
+      const RIDGE_H = EAVE_H + HALF_SPAN * SLOPE;
+      const HAS_CRANE = params.craneTon > 0;
+      const CRANE_H = Math.max(4.2, EAVE_H - 2.5);
+
+      // Ground & Grid
+      const gridSize = Math.max(90, Math.ceil(Math.max(SPAN, TOTAL_LEN) * 1.8 / 10) * 10);
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(gridSize + 60, gridSize + 60),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92, metalness: 0.0 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+      ground.receiveShadow = true;
+      layers.grid.add(ground);
+      layers.grid.add(new THREE.GridHelper(gridSize, Math.round(gridSize / 2), 0x94a3b8, 0xdbe2ea));
+
+      // Main Portal Frames (Axes 1 .. NUM_BAYS+1)
+      for (let i = 0; i <= NUM_BAYS; i++) {
+        const z = -TOTAL_LEN / 2 + i * BAY;
+        const axisNum = i + 1;
+        const badge = makeAxisBadge(String(axisNum), "#1e293b");
+        badge.position.set(-HALF_SPAN - 3.2, 0.9, z);
+        layers.grid.add(badge);
+
+        [-HALF_SPAN, HALF_SPAN].forEach((x, sideIdx) => {
+          const gridLetter = sideIdx === 0 ? "A" : "B";
+          const ped = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 1.1), concMat);
+          ped.position.set(x, 0.2, z); ped.receiveShadow = true;
+          layers.grid.add(ped);
+
+          const basePl = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.55), plateMat);
+          basePl.position.set(x, 0.425, z);
+          layers.frame.add(basePl);
+
+          const col = createBeamBetween(
+            new THREE.Vector3(x, 0.45, z), new THREE.Vector3(x, EAVE_H, z),
+            0.62, 0.28, 0.025, 0.035, "GZ", `GZ-${axisNum}${gridLetter}`, false, new THREE.Vector3(1, 0, 0)
+          );
+          layers.frame.add(col);
+
+          if (HAS_CRANE) {
+            const inward = sideIdx === 0 ? 1 : -1;
+            const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.24), plateMat);
+            corbel.position.set(x + inward * 0.65, CRANE_H - 0.52, z);
+            corbel.castShadow = true;
+            layers.frame.add(corbel);
+          }
+        });
+
+        const leftNormal = new THREE.Vector3(-SLOPE, 1, 0).normalize();
+        const rightNormal = new THREE.Vector3(SLOPE, 1, 0).normalize();
+        layers.frame.add(
+          createBeamBetween(new THREE.Vector3(-HALF_SPAN, EAVE_H, z), new THREE.Vector3(0, RIDGE_H, z), 0.55, 0.22, 0.022, 0.032, "GL", `GL-${axisNum}L`, false, leftNormal),
+          createBeamBetween(new THREE.Vector3(0, RIDGE_H, z), new THREE.Vector3(HALF_SPAN, EAVE_H, z), 0.55, 0.22, 0.022, 0.032, "GL", `GL-${axisNum}R`, false, rightNormal)
+        );
+
+        [-HALF_SPAN + 1.1, HALF_SPAN - 1.1].forEach((hx, idx) => {
+          const haunch = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.42, 0.18), plateMat);
+          haunch.position.set(hx, EAVE_H - 0.18, z);
+          haunch.rotation.z = idx === 0 ? 0.26 : -0.26;
+          layers.frame.add(haunch);
+        });
+      }
+
+      const badgeA = makeAxisBadge("A", "#2563eb"); badgeA.position.set(-HALF_SPAN, 0.9, TOTAL_LEN / 2 + 3.2);
+      const badgeB = makeAxisBadge("B", "#2563eb"); badgeB.position.set(HALF_SPAN, 0.9, TOTAL_LEN / 2 + 3.2);
+      layers.grid.add(badgeA, badgeB);
+
+      // Gable Wind Columns with Concrete Foundations & Base Plates
+      const windColCount = SPAN >= 32 ? 5 : (SPAN >= 20 ? 3 : 1);
+      const windXs = [];
+      for (let k = 1; k <= windColCount; k++) {
+        windXs.push(-HALF_SPAN + (SPAN * k) / (windColCount + 1));
+      }
+      [-TOTAL_LEN / 2, TOTAL_LEN / 2].forEach((z, endIdx) => {
+        const axisName = endIdx === 0 ? "1" : String(NUM_BAYS + 1);
+        windXs.forEach((x, idx) => {
+          const topY = EAVE_H + (HALF_SPAN - Math.abs(x)) * SLOPE;
+          const wPed = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.4, 0.95), concMat);
+          wPed.position.set(x, 0.2, z); wPed.receiveShadow = true;
+          layers.grid.add(wPed);
+          const wBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.45), plateMat);
+          wBase.position.set(x, 0.42, z);
+          layers.windCol.add(wBase);
+          layers.windCol.add(createBeamBetween(
+            new THREE.Vector3(x, 0.44, z), new THREE.Vector3(x, topY, z),
+            0.35, 0.18, 0.018, 0.024, "KFZ", `KFZ-${axisName}-${idx + 1}`, false, new THREE.Vector3(0, 0, 1)
+          ));
+        });
+      });
+
+      // Crane Runway Beams (if craneTon > 0)
+      if (HAS_CRANE) {
+        for (let b = 0; b < NUM_BAYS; b++) {
+          const z1 = -TOTAL_LEN / 2 + b * BAY, z2 = z1 + BAY;
+          [-HALF_SPAN + 0.85, HALF_SPAN - 0.85].forEach((x, sideIdx) => {
+            layers.crane.add(createBeamBetween(
+              new THREE.Vector3(x, CRANE_H, z1), new THREE.Vector3(x, CRANE_H, z2),
+              0.60, 0.26, 0.024, 0.032, "DCL", `DCL-${sideIdx === 0 ? "A" : "B"}${b + 1}`, false, new THREE.Vector3(0, 1, 0)
+            ));
+          });
+        }
+      }
+
+      // Roof Purlins strictly perpendicular to pitched roof rafters (~1.8m spacing)
+      const leftRoofNormal = new THREE.Vector3(-SLOPE, 1, 0).normalize();
+      const rightRoofNormal = new THREE.Vector3(SLOPE, 1, 0).normalize();
+      const purlinNormalOffset = 0.55 / 2 + 0.20 / 2;
+      const purlinSteps = Math.max(4, Math.round(HALF_SPAN / 1.85));
+      for (let s = 1; s <= purlinSteps; s++) {
+        const px = HALF_SPAN * (s / (purlinSteps + 0.3));
+        const rafterY = RIDGE_H - px * SLOPE;
+        [-px, px].forEach((x, sideIdx) => {
+          const normal = sideIdx === 0 ? leftRoofNormal : rightRoofNormal;
+          const cx = x + normal.x * purlinNormalOffset;
+          const cy = rafterY + normal.y * purlinNormalOffset;
+          layers.purlin.add(createBeamBetween(
+            new THREE.Vector3(cx, cy, -TOTAL_LEN / 2), new THREE.Vector3(cx, cy, TOTAL_LEN / 2),
+            0.20, 0.08, 0.015, 0.016, "LT", `LT-${sideIdx === 0 ? "L" : "R"}${s}`, false, normal
+          ));
+        });
+      }
+
+      // Side Wall Girts (~2.2m vertical spacing)
+      const girtLevels = [];
+      for (let gy = 2.2; gy < EAVE_H - 1.0; gy += 2.2) girtLevels.push(Number(gy.toFixed(2)));
+      girtLevels.forEach((wy, idx) => {
+        [-HALF_SPAN - 0.38, HALF_SPAN + 0.38].forEach((wx, sideIdx) => {
+          layers.purlin.add(createBeamBetween(
+            new THREE.Vector3(wx, wy, -TOTAL_LEN / 2), new THREE.Vector3(wx, wy, TOTAL_LEN / 2),
+            0.16, 0.07, 0.014, 0.014, "LT", `QLT-${sideIdx === 0 ? "A" : "B"}${idx + 1}`, false,
+            new THREE.Vector3(sideIdx === 0 ? -1 : 1, 0, 0)
+          ));
+        });
+      });
+
+      // Gable End Wall Girts (Axis 1 & Axis N+1, including gable triangle)
+      const gableLevels = [...girtLevels, EAVE_H];
+      if (RIDGE_H - EAVE_H > 0.9) gableLevels.push(Number(((EAVE_H + RIDGE_H) / 2).toFixed(2)));
+      [-TOTAL_LEN / 2, TOTAL_LEN / 2].forEach((gz, endIdx) => {
+        const axisName = endIdx === 0 ? "1" : String(NUM_BAYS + 1);
+        const outDir = endIdx === 0 ? -1 : 1;
+        const zPos = gz + outDir * 0.24;
+        const gableNormal = new THREE.Vector3(0, 0, outDir);
+        gableLevels.forEach((gy, idx) => {
+          const maxHalfX = gy <= EAVE_H ? HALF_SPAN : Math.max(0, (RIDGE_H - gy) / SLOPE);
+          if (maxHalfX < 1.2) return;
+          layers.purlin.add(createBeamBetween(
+            new THREE.Vector3(-maxHalfX, gy, zPos), new THREE.Vector3(maxHalfX, gy, zPos),
+            0.16, 0.07, 0.014, 0.014, "LT", `SQLT-${axisName}-${idx + 1}`, false, gableNormal
+          ));
+        });
+      });
+
+      // Rigid Tie Rods ONLY at Ridge & Eaves (通长设置)
+      [
+        { x: 0, y: RIDGE_H - 0.15, id: "XG-RIDGE" },
+        { x: -HALF_SPAN, y: EAVE_H - 0.15, id: "XG-EAVE-A" },
+        { x: HALF_SPAN, y: EAVE_H - 0.15, id: "XG-EAVE-B" }
+      ].forEach(r => {
+        layers.bracing.add(createBeamBetween(
+          new THREE.Vector3(r.x, r.y, -TOTAL_LEN / 2), new THREE.Vector3(r.x, r.y, TOTAL_LEN / 2),
+          0.14, 0.14, 0.01, 0.01, "XG", r.id, true
+        ));
+      });
+
+      // X-Bracing in Bay 1, Last Bay (and mid bay if total length > 56m)
+      const braceBays = [0, NUM_BAYS - 1];
+      if (TOTAL_LEN > 56 && NUM_BAYS >= 6) braceBays.push(Math.floor(NUM_BAYS / 2));
+      braceBays.forEach(b => {
+        const z1 = -TOTAL_LEN / 2 + b * BAY, z2 = z1 + BAY;
+        const bayTag = String(b + 1);
+        [-HALF_SPAN, HALF_SPAN].forEach((x, sideIdx) => {
+          const side = sideIdx === 0 ? "A" : "B";
+          const splitY = HAS_CRANE ? CRANE_H - 0.3 : EAVE_H * 0.55;
+          layers.bracing.add(
+            createBeamBetween(new THREE.Vector3(x, 0.5, z1), new THREE.Vector3(x, splitY, z2), 0.09, 0.09, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-1`, true),
+            createBeamBetween(new THREE.Vector3(x, 0.5, z2), new THREE.Vector3(x, splitY, z1), 0.09, 0.09, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-2`, true),
+            createBeamBetween(new THREE.Vector3(x, splitY + 0.3, z1), new THREE.Vector3(x, EAVE_H - 0.2, z2), 0.07, 0.07, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-3`, true),
+            createBeamBetween(new THREE.Vector3(x, splitY + 0.3, z2), new THREE.Vector3(x, EAVE_H - 0.2, z1), 0.07, 0.07, 0.01, 0.01, "ZC", `ZC-${bayTag}${side}-4`, true)
+          );
+        });
+        [
+          { x1: -HALF_SPAN, x2: -HALF_SPAN / 2 }, { x1: -HALF_SPAN / 2, x2: 0 },
+          { x1: 0, x2: HALF_SPAN / 2 }, { x1: HALF_SPAN / 2, x2: HALF_SPAN }
+        ].forEach((seg, segIdx) => {
+          const y1 = EAVE_H + (HALF_SPAN - Math.abs(seg.x1)) * SLOPE;
+          const y2 = EAVE_H + (HALF_SPAN - Math.abs(seg.x2)) * SLOPE;
+          layers.bracing.add(
+            createBeamBetween(new THREE.Vector3(seg.x1, y1, z1), new THREE.Vector3(seg.x2, y2, z2), 0.065, 0.065, 0.01, 0.01, "ZC", `SC-${bayTag}-${segIdx + 1}a`, true),
+            createBeamBetween(new THREE.Vector3(seg.x1, y1, z2), new THREE.Vector3(seg.x2, y2, z1), 0.065, 0.065, 0.01, 0.01, "ZC", `SC-${bayTag}-${segIdx + 1}b`, true)
+          );
+        });
+      });
+
+      updateReadouts();
+      applyColorMode();
+      const firstCol = interactiveMeshes.find(m => m.userData.specKey === "GZ");
+      if (firstCol) selectMember(firstCol, false);
+    }
+
+    function updateReadouts() {
+      const city = CITY_DB.find(c => c.id === params.cityId) || CITY_DB[0];
+      const gb = calcCityGB(city);
+      const totalLen = params.bay * params.numBays;
+      const area = params.span * totalLen;
+      const totalKg = bomRecords.reduce((s, r) => s + r.est_mass_kg, 0);
+      const slopeDen = Math.round(1 / params.slope);
+      const rafterLen = Math.hypot(params.span / 2, (params.span / 2) * params.slope);
+
+      document.getElementById("header-summary").textContent =
+        `${city.label.split(" ")[0]} · 跨度 ${params.span.toFixed(1)}m · 柱距 ${params.bay}m×${params.numBays}跨 (${totalLen.toFixed(0)}m) · 檐高 ${params.eaveH}m · 1:${slopeDen} · ${params.craneTon > 0 ? params.craneTon + "t 吊车" : "无吊车"}`;
+      document.getElementById("badge-code-pair").textContent = `${city.code} ↔ GB 50017`;
+      document.getElementById("city-code-badge").textContent = city.code;
+      document.getElementById("q-w0").textContent = `${gb.w0.toFixed(2)} kN/m²`;
+      document.getElementById("q-s0").textContent = `${gb.s0.toFixed(2)} kN/m²`;
+      document.getElementById("q-grade").textContent = `Q355${gb.quality}`;
+
+      document.getElementById("stat-total-ton").textContent = `${(totalKg / 1000).toFixed(1)} t`;
+      document.getElementById("stat-kg-m2").textContent = `${(totalKg / Math.max(area, 1)).toFixed(1)} kg/m²`;
+
+      document.getElementById("val-span").textContent = `${params.span.toFixed(1)} m`;
+      document.getElementById("val-bay").textContent = `${params.bay.toFixed(1)} m`;
+      document.getElementById("val-bays").textContent = `${params.numBays} 跨 (总长 ${totalLen.toFixed(0)} m)`;
+      document.getElementById("val-eave").textContent = `${params.eaveH.toFixed(1)} m`;
+
+      const driftLimit = params.craneTon > 0 ? `H/180 (${(params.eaveH * 1000 / 180).toFixed(0)} mm)` : `H/60 (${(params.eaveH * 1000 / 60).toFixed(0)} mm)`;
+      const shippingWarn = rafterLen > 12.03 ? `单坡梁长 ${rafterLen.toFixed(2)}m > 12.03m (40ft 柜)，需规划工地拼接节点。` : `单坡梁长 ${rafterLen.toFixed(2)}m ≤ 12.03m，可整根入 40ft 集装箱。`;
+      document.getElementById("live-audit-notes").innerHTML =
+        `• <strong>柱顶位移限值</strong>：${driftLimit} (GB 51022)<br>` +
+        `• <strong>钢材质量等级</strong>：最低温 ${city.temp}℃，主结构推荐 <strong>Q355${gb.quality}</strong><br>` +
+        `• <strong>海运分段检查</strong>：${shippingWarn}`;
+
+      document.getElementById("loads-city-title").textContent = `1. ${city.label} 荷载换算至 GB 50009`;
+      document.getElementById("loads-detail-body").innerHTML =
+        `<div>• 原始口径：${gb.rawSummary}</div>` +
+        `<div>• 国标 50 年基本风压 <strong>w₀ = ${gb.w0.toFixed(2)} kN/m²</strong> · 基本雪压 <strong>s₀ = ${gb.s0.toFixed(2)} kN/m²</strong></div>` +
+        `<div>• 抗震参数：<strong>${city.seismic}</strong> · 海拔 ${city.alt}m · 最低温 ${city.temp}℃</div>` +
+        `<div>• 建筑面积：<strong>${area.toFixed(0)} m²</strong> · 构件总数 <strong>${bomRecords.length} 根</strong></div>`;
+    }
+
+    // =========================================================================
+    // 5. Standard ISO-10303-21 IFC4 (.ifc) Pure Browser Exporter
+    // =========================================================================
+    function makeIfcGuid(seedIdx) {
+      const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
+      let out = "2";
+      let n = (seedIdx * 2654435761 + 104729) >>> 0;
+      for (let i = 0; i < 21; i++) {
+        n = (n * 1664525 + 1013904223) >>> 0;
+        out += chars[n % 64];
+      }
+      return out;
+    }
+
+    function exportIFC4() {
+      const city = CITY_DB.find(c => c.id === params.cityId) || CITY_DB[0];
+      const nowIso = new Date().toISOString().split(".")[0];
+      let id = 1;
+      const lines = [];
+      const add = str => { const cur = id++; lines.push(`#${cur}=${str};`); return cur; };
+
+      const person = add(`IFCPERSON($,'Engineer','SteelCN',$,$,$,$,$)`);
+      const org = add(`IFCORGANIZATION($,'steel-structure-design-cn','Dual-Code Parametric BIM',$,$)`);
+      const pAndO = add(`IFCPERSONANDORGANIZATION(#${person},#${org},$)`);
+      const app = add(`IFCAPPLICATION(#${org},'2.0','Steel Structure 3D Dual-Code Viewer','SSDCN')`);
+      const ownerHist = add(`IFCOWNERHISTORY(#${pAndO},#${app},$,.ADDED.,$,$,$,${Math.floor(Date.now()/1000)})`);
+
+      const uLen = add(`IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)`);
+      const uArea = add(`IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)`);
+      const uVol = add(`IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)`);
+      const uAngle = add(`IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)`);
+      const unitAss = add(`IFCUNITASSIGNMENT((#${uLen},#${uArea},#${uVol},#${uAngle}))`);
+
+      const orig0 = add(`IFCCARTESIANPOINT((0.,0.,0.))`);
+      const dirZ = add(`IFCDIRECTION((0.,0.,1.))`);
+      const dirX = add(`IFCDIRECTION((1.,0.,0.))`);
+      const wcs = add(`IFCAXIS2PLACEMENT3D(#${orig0},#${dirZ},#${dirX})`);
+      const ctx = add(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#${wcs},$)`);
+      const subCtx = add(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#${ctx},$,.MODEL_VIEW.,$)`);
+
+      const project = add(`IFCPROJECT('${makeIfcGuid(1)}',#${ownerHist},'Steel Portal Frame ${params.span}m',$,$,$,$,(#${ctx}),#${unitAss})`);
+      const sitePl = add(`IFCLOCALPLACEMENT($,#${wcs})`);
+      const site = add(`IFCSITE('${makeIfcGuid(2)}',#${ownerHist},'${city.id}',$,$,#${sitePl},$,$,.ELEMENT.,$,$,$,$,$)`);
+      const bldgPl = add(`IFCLOCALPLACEMENT(#${sitePl},#${wcs})`);
+      const bldg = add(`IFCBUILDING('${makeIfcGuid(3)}',#${ownerHist},'Portal Frame Building',$,$,#${bldgPl},$,$,.ELEMENT.,$,$,$)`);
+      const storeyPl = add(`IFCLOCALPLACEMENT(#${bldgPl},#${wcs})`);
+      const storey = add(`IFCBUILDINGSTOREY('${makeIfcGuid(4)}',#${ownerHist},'Level 0.000',$,$,#${storeyPl},$,$,.ELEMENT.,0.)`);
+
+      add(`IFCRELAGGREGATES('${makeIfcGuid(5)}',#${ownerHist},$,$,#${project},(#${site}))`);
+      add(`IFCRELAGGREGATES('${makeIfcGuid(6)}',#${ownerHist},$,$,#${site},(#${bldg}))`);
+      add(`IFCRELAGGREGATES('${makeIfcGuid(7)}',#${ownerHist},$,$,#${bldg},(#${storey}))`);
+
+      const extrudeDir = add(`IFCDIRECTION((0.,0.,1.))`);
+      const prof2dOrigin = add(`IFCCARTESIANPOINT((0.,0.))`);
+      const prof2dPlace = add(`IFCAXIS2PLACEMENT2D(#${prof2dOrigin},$)`);
+
+      const elemIds = [];
+      ifcMembers.forEach((m, idx) => {
+        // Convert Three.js Y-up (x, y, z) to standard BIM/IFC Z-up (X=x, Y=-z, Z=y)
+        const p = [m.p1[0], -m.p1[2], m.p1[1]];
+        const zDir = [m.dir[0], -m.dir[2], m.dir[1]];
+        const xDir = [m.refDir[0], -m.refDir[2], m.refDir[1]];
+
+        const pt = add(`IFCCARTESIANPOINT((${p[0].toFixed(4)},${p[1].toFixed(4)},${p[2].toFixed(4)}))`);
+        const dZ = add(`IFCDIRECTION((${zDir[0].toFixed(6)},${zDir[1].toFixed(6)},${zDir[2].toFixed(6)}))`);
+        const dX = add(`IFCDIRECTION((${xDir[0].toFixed(6)},${xDir[1].toFixed(6)},${xDir[2].toFixed(6)}))`);
+        const ax = add(`IFCAXIS2PLACEMENT3D(#${pt},#${dZ},#${dX})`);
+        const lp = add(`IFCLOCALPLACEMENT(#${storeyPl},#${ax})`);
+
+        const prof = m.isRod
+          ? add(`IFCCIRCLEPROFILEDEF(.AREA.,'${m.gbProfile}',#${prof2dPlace},${(m.H / 2).toFixed(4)})`)
+          : add(`IFCISHAPEPROFILEDEF(.AREA.,'${m.gbProfile}',#${prof2dPlace},${m.B.toFixed(4)},${m.H.toFixed(4)},${m.tw.toFixed(4)},${m.tf.toFixed(4)},0.01,$,$)`);
+
+        const solid = add(`IFCEXTRUDEDAREASOLID(#${prof},#${wcs},#${extrudeDir},${m.length.toFixed(4)})`);
+        const shapeRep = add(`IFCSHAPEREPRESENTATION(#${subCtx},'Body','SweptSolid',(#${solid}))`);
+        const prodRep = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(#${shapeRep}))`);
+
+        const ent = add(`${m.ifcEntity}('${makeIfcGuid(100 + idx)}',#${ownerHist},'${m.label}','${m.usProfile} / ${m.gbProfile}',$,#${lp},#${prodRep},'${m.label}',$)`);
+        elemIds.push(`#${ent}`);
+
+        // Dual-Code PropertySets (Local Code + Chinese GB Mapping)
+        const pL1 = add(`IFCPROPERTYSINGLEVALUE('DesignCode',$,IFCLABEL('${m.usStd}'),$)`);
+        const pL2 = add(`IFCPROPERTYSINGLEVALUE('LocalProfile',$,IFCLABEL('${m.usProfile}'),$)`);
+        const pL3 = add(`IFCPROPERTYSINGLEVALUE('LocalMaterialGrade',$,IFCLABEL('${m.usGrade}'),$)`);
+        const psetL = add(`IFCPROPERTYSET('${makeIfcGuid(5000 + idx)}',#${ownerHist},'Pset_LocalCodeAnnotation',$,(#${pL1},#${pL2},#${pL3}))`);
+        add(`IFCRELDEFINESBYPROPERTIES('${makeIfcGuid(9000 + idx)}',#${ownerHist},$,$,(#${ent}),#${psetL})`);
+
+        const pG1 = add(`IFCPROPERTYSINGLEVALUE('TargetCode',$,IFCLABEL('${m.gbStd}'),$)`);
+        const pG2 = add(`IFCPROPERTYSINGLEVALUE('GBEquivalentProfile',$,IFCLABEL('${m.gbProfile}'),$)`);
+        const pG3 = add(`IFCPROPERTYSINGLEVALUE('GBEquivalentMaterial',$,IFCLABEL('${m.gbGrade}'),$)`);
+        const pG4 = add(`IFCPROPERTYSINGLEVALUE('VerificationStatus',$,IFCLABEL('PRELIMINARY_AI_MAPPED_REQUIRES_RSE_REVIEW'),$)`);
+        const psetG = add(`IFCPROPERTYSET('${makeIfcGuid(13000 + idx)}',#${ownerHist},'Pset_GBMapping',$,(#${pG1},#${pG2},#${pG3},#${pG4}))`);
+        add(`IFCRELDEFINESBYPROPERTIES('${makeIfcGuid(17000 + idx)}',#${ownerHist},$,$,(#${ent}),#${psetG})`);
+      });
+
+      add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${makeIfcGuid(8)}',#${ownerHist},$,$,(${elemIds.join(",")}),#${storey})`);
+
+      const ifcContent = [
+        "ISO-10303-21;",
+        "HEADER;",
+        "FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');",
+        `FILE_NAME('portal_frame_${params.span}m_${params.bay}m_${params.eaveH}m.ifc','${nowIso}',('SteelCN'),('steel-structure-design-cn'),'IFC4 Pure-JS Exporter','SteelStructureViewer v2.0','');`,
+        "FILE_SCHEMA(('IFC4'));",
+        "ENDSEC;",
+        "DATA;",
+        ...lines,
+        "ENDSEC;",
+        "END-ISO-10303-21;"
+      ].join("\n");
+
+      const blob = new Blob([ifcContent], { type: "application/x-step" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `portal_frame_${params.span}m_${params.bay}m_${params.eaveH}m_IFC4.ifc`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`已导出标准 IFC4 文件 (${ifcMembers.length} 个双规范构件，可直接拖入 Tekla / Revit)`);
+    }
+
+    // =========================================================================
+    // 6. Smooth Camera Controller & Picking
     // =========================================================================
     const camState = {
       target: new THREE.Vector3(0, 4.8, 0),
-      spherical: new THREE.Spherical(54, Math.PI / 3.1, Math.PI / 4.2),
+      spherical: new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2),
       goalTarget: new THREE.Vector3(0, 4.8, 0),
-      goalSpherical: new THREE.Spherical(54, Math.PI / 3.1, Math.PI / 4.2),
-      isDragging: false,
-      isPanning: false,
-      prevX: 0,
-      prevY: 0,
-      movedDist: 0,
-      pinchDist: 0
+      goalSpherical: new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2),
+      isDragging: false, isPanning: false, prevX: 0, prevY: 0, movedDist: 0
     };
 
     function syncCamera(immediate) {
@@ -942,18 +1109,13 @@
     canvas.addEventListener("pointerdown", e => {
       camState.isDragging = true;
       camState.isPanning = (e.button === 2 || e.shiftKey);
-      camState.prevX = e.clientX;
-      camState.prevY = e.clientY;
-      camState.movedDist = 0;
+      camState.prevX = e.clientX; camState.prevY = e.clientY; camState.movedDist = 0;
     });
     window.addEventListener("pointermove", e => {
       if (camState.isDragging) {
-        const dx = e.clientX - camState.prevX;
-        const dy = e.clientY - camState.prevY;
+        const dx = e.clientX - camState.prevX, dy = e.clientY - camState.prevY;
         camState.movedDist += Math.hypot(dx, dy);
-        camState.prevX = e.clientX;
-        camState.prevY = e.clientY;
-
+        camState.prevX = e.clientX; camState.prevY = e.clientY;
         if (camState.isPanning) {
           const panSpeed = camState.goalSpherical.radius * 0.0014;
           const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
@@ -970,40 +1132,27 @@
     });
     window.addEventListener("pointerup", e => {
       if (camState.isDragging && camState.movedDist < 5 && e.target === canvas) {
-        handlePick(e.clientX, e.clientY);
+        const hit = getHit(e.clientX, e.clientY);
+        if (hit) selectMember(hit, true);
       }
-      camState.isDragging = false;
-      camState.isPanning = false;
+      camState.isDragging = false; camState.isPanning = false;
     });
     canvas.addEventListener("wheel", e => {
       e.preventDefault();
-      const factor = e.deltaY > 0 ? 1.1 : 0.91;
-      camState.goalSpherical.radius = Math.max(12, Math.min(130, camState.goalSpherical.radius * factor));
+      camState.goalSpherical.radius = Math.max(12, Math.min(180, camState.goalSpherical.radius * (e.deltaY > 0 ? 1.1 : 0.91)));
     }, { passive: false });
 
-    // =========================================================================
-    // 6. Raycasting, Selection Highlight & Dual-Code Inspector Binding
-    // =========================================================================
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
-    let selectedGroup = null;
-    let currentColorMode = "type";
-
     const hoverTooltip = document.getElementById("hover-tooltip");
-    const tooltipTitle = document.getElementById("tooltip-title");
-    const tooltipSub = document.getElementById("tooltip-sub");
 
-    function getHit(clientX, clientY) {
+    function getHit(cx, cy) {
       const rect = canvas.getBoundingClientRect();
-      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      pointerNDC.x = ((cx - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((cy - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
-      const visibleMeshes = interactiveMeshes.filter(m => {
-        let p = m;
-        while (p) { if (!p.visible) return false; p = p.parent; }
-        return true;
-      });
-      const hits = raycaster.intersectObjects(visibleMeshes, false);
+      const vis = interactiveMeshes.filter(m => { let p = m; while (p) { if (!p.visible) return false; p = p.parent; } return true; });
+      const hits = raycaster.intersectObjects(vis, false);
       return hits.length ? hits[0].object : null;
     }
 
@@ -1012,8 +1161,8 @@
       if (hit && hit.userData && hit.userData.specKey) {
         const spec = MEMBER_SPECS[hit.userData.specKey];
         canvas.style.cursor = "pointer";
-        tooltipTitle.textContent = `${hit.userData.label} · ${spec.name}`;
-        tooltipSub.textContent = `美标 ${spec.usProfile} ↔ 国标 ${spec.gbProfile}`;
+        document.getElementById("tooltip-title").textContent = `${hit.userData.label} · ${spec.name}`;
+        document.getElementById("tooltip-sub").textContent = `美标 ${spec.usProfile} ↔ 国标 ${spec.gbProfile}`;
         hoverTooltip.style.left = Math.min(window.innerWidth - 220, cx + 14) + "px";
         hoverTooltip.style.top = Math.max(12, cy - 10) + "px";
         hoverTooltip.classList.remove("hidden");
@@ -1032,9 +1181,8 @@
         const mat = grp.userData.mat;
         if (!mat) return;
         const spec = MEMBER_SPECS[m.userData.specKey];
-        const isSel = (grp === selectedGroup);
         mat.wireframe = (currentColorMode === "wire");
-        if (isSel) {
+        if (grp === selectedGroup) {
           mat.color.setHex(0xf97316);
           mat.emissive.setHex(0x9a3412);
           mat.emissiveIntensity = 0.45;
@@ -1046,87 +1194,102 @@
       });
     }
 
-    function selectMember(meshObj) {
+    function selectMember(meshObj, autoSwitchTab) {
       if (!meshObj || !meshObj.userData) return;
       selectedGroup = meshObj.userData.parentGroup;
       applyColorMode();
-
       const spec = MEMBER_SPECS[meshObj.userData.specKey];
+      const q = meshObj.userData.specKey === "DCL" ? (getActiveQuality() === "B" ? "C" : getActiveQuality()) : (spec.gbGradeBase === "Q235" ? "B" : getActiveQuality());
       document.getElementById("prop-id").textContent = meshObj.userData.label;
       document.getElementById("prop-ifc").textContent = spec.ifcEntity;
       document.getElementById("prop-name").textContent = `${spec.name} (${spec.code})`;
       document.getElementById("prop-length").textContent = `L = ${meshObj.userData.length.toFixed(2)} m`;
-
       document.getElementById("us-std").textContent = spec.usStd;
       document.getElementById("us-profile").textContent = spec.usProfile;
       document.getElementById("us-grade").textContent = spec.usGrade;
       document.getElementById("us-props").textContent = spec.usProps;
       document.getElementById("us-mass").textContent = spec.usMass;
-
       document.getElementById("conv-ratio").textContent = spec.ratioText;
-
       document.getElementById("gb-std").textContent = spec.gbStd;
       document.getElementById("gb-profile").textContent = spec.gbProfile;
-      document.getElementById("gb-grade").textContent = spec.gbGrade;
+      document.getElementById("gb-grade").textContent = `${spec.gbGradeBase}${q} (f=${spec.gbF})`;
       document.getElementById("gb-props").textContent = spec.gbProps;
       document.getElementById("gb-mass").textContent = spec.gbMass;
       document.getElementById("gb-notes").textContent = spec.notes;
-
-      // Switch to Member tab automatically
-      switchTab("member");
-      // Ensure panel is visible
-      document.getElementById("inspector-panel").classList.remove("translate-x-[120%]");
-    }
-
-    function handlePick(cx, cy) {
-      const hit = getHit(cx, cy);
-      if (hit) {
-        selectMember(hit);
+      if (autoSwitchTab) {
+        switchTab("member");
+        document.getElementById("inspector-panel").classList.remove("translate-x-[120%]");
       }
     }
 
     // =========================================================================
-    // 7. UI Event Listeners (Views, Layers, Color Mode, Tabs, Export)
+    // 7. UI Controls Wiring
     // =========================================================================
     function showToast(msg) {
       const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
+      t.textContent = msg; t.classList.remove("hidden");
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add("hidden"), 2600);
+      t._timer = setTimeout(() => t.classList.add("hidden"), 3000);
     }
 
-    // View presets
+    // Populate City Dropdown
+    const citySel = document.getElementById("input-city");
+    CITY_DB.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c.id; opt.textContent = c.label;
+      if (c.id === params.cityId) opt.selected = true;
+      citySel.appendChild(opt);
+    });
+    citySel.addEventListener("change", () => {
+      params.cityId = citySel.value;
+      rebuildStructure();
+      showToast(`已切换至 ${CITY_DB.find(c => c.id === params.cityId).label}`);
+    });
+
+    // Parametric Inputs
+    document.getElementById("input-span").addEventListener("input", e => { params.span = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("input-bay").addEventListener("input", e => { params.bay = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("input-bays").addEventListener("input", e => { params.numBays = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("input-eave").addEventListener("input", e => { params.eaveH = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("input-slope").addEventListener("change", e => { params.slope = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("input-crane").addEventListener("change", e => { params.craneTon = Number(e.target.value); rebuildStructure(); });
+    document.getElementById("btn-reset-params").addEventListener("click", () => {
+      Object.assign(params, { cityId: "houston", span: 30, bay: 8, numBays: 6, eaveH: 9, slope: 0.1, craneTon: 10 });
+      citySel.value = params.cityId;
+      document.getElementById("input-span").value = params.span;
+      document.getElementById("input-bay").value = params.bay;
+      document.getElementById("input-bays").value = params.numBays;
+      document.getElementById("input-eave").value = params.eaveH;
+      document.getElementById("input-slope").value = String(params.slope);
+      document.getElementById("input-crane").value = String(params.craneTon);
+      rebuildStructure();
+      showToast("已恢复默认 30m × 8m × 9m 门式刚架参数");
+    });
+
+    // View Presets
     const VIEW_PRESETS = {
-      iso:   { target: [0, 4.8, 0], radius: 54, phi: Math.PI / 3.1, theta: Math.PI / 4.2 },
-      front: { target: [0, 5.2, 0], radius: 46, phi: Math.PI / 2 - 0.04, theta: 0 },
-      side:  { target: [0, 5.2, 0], radius: 60, phi: Math.PI / 2 - 0.04, theta: Math.PI / 2 },
-      top:   { target: [0, 2.0, 0], radius: 66, phi: 0.1, theta: 0 }
+      iso:   () => ({ target: [0, params.eaveH * 0.55, 0], radius: Math.max(46, params.span * 1.85), phi: Math.PI / 3.1, theta: Math.PI / 4.2 }),
+      front: () => ({ target: [0, params.eaveH * 0.55, 0], radius: Math.max(40, params.span * 1.6),  phi: Math.PI / 2 - 0.04, theta: 0 }),
+      side:  () => ({ target: [0, params.eaveH * 0.55, 0], radius: Math.max(50, params.bay * params.numBays * 1.25), phi: Math.PI / 2 - 0.04, theta: Math.PI / 2 }),
+      top:   () => ({ target: [0, 2.0, 0], radius: Math.max(56, Math.max(params.span, params.bay * params.numBays) * 1.4), phi: 0.1, theta: 0 })
     };
     document.querySelectorAll(".view-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        const p = VIEW_PRESETS[btn.dataset.view];
+        const p = VIEW_PRESETS[btn.dataset.view]();
         camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
         camState.goalSpherical.set(p.radius, p.phi, p.theta);
       });
     });
 
-    // Layer toggles
     document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => {
-      chk.addEventListener("change", () => {
-        layers[chk.dataset.layer].visible = chk.checked;
-      });
+      chk.addEventListener("change", () => { layers[chk.dataset.layer].visible = chk.checked; });
     });
     document.getElementById("btn-reset-layers").addEventListener("click", () => {
-      document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => {
-        chk.checked = true;
-        layers[chk.dataset.layer].visible = true;
-      });
+      document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => { chk.checked = true; layers[chk.dataset.layer].visible = true; });
     });
 
-    // Color mode buttons
     document.querySelectorAll(".color-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
@@ -1136,32 +1299,20 @@
       });
     });
 
-    // Inspector tabs
     function switchTab(tabName) {
       document.querySelectorAll(".tab-btn").forEach(b => {
         const active = b.dataset.tab === tabName;
-        b.classList.toggle("border-slate-900", active);
-        b.classList.toggle("text-slate-900", active);
-        b.classList.toggle("bg-white", active);
-        b.classList.toggle("border-transparent", !active);
-        b.classList.toggle("text-slate-500", !active);
+        b.classList.toggle("border-slate-900", active); b.classList.toggle("text-slate-900", active); b.classList.toggle("bg-white", active);
+        b.classList.toggle("border-transparent", !active); b.classList.toggle("text-slate-500", !active);
       });
-      document.getElementById("tab-member").classList.toggle("hidden", tabName !== "member");
-      document.getElementById("tab-loads").classList.toggle("hidden", tabName !== "loads");
+      ["params", "member", "loads"].forEach(t => document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName));
     }
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
-    // Dual-code display filter
     document.querySelectorAll(".code-mode-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".code-mode-btn").forEach(b => {
-          b.classList.remove("bg-white", "text-slate-900", "shadow-sm");
-          b.classList.add("text-slate-600");
-        });
-        btn.classList.add("bg-white", "text-slate-900", "shadow-sm");
-        btn.classList.remove("text-slate-600");
+        document.querySelectorAll(".code-mode-btn").forEach(b => { b.classList.remove("bg-white", "text-slate-900", "shadow-sm"); b.classList.add("text-slate-600"); });
+        btn.classList.add("bg-white", "text-slate-900", "shadow-sm"); btn.classList.remove("text-slate-600");
         const mode = btn.dataset.codeMode;
         document.getElementById("card-us").classList.toggle("hidden", mode === "gb");
         document.getElementById("card-gb").classList.toggle("hidden", mode === "us");
@@ -1169,101 +1320,351 @@
       });
     });
 
-    // Quick member pickers
     document.querySelectorAll(".pick-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = interactiveMeshes.find(m => m.userData.specKey === btn.dataset.pick);
-        if (target) {
-          selectMember(target);
-          showToast(`已选中 ${target.userData.label} (${MEMBER_SPECS[btn.dataset.pick].name})`);
-        }
+        if (target) { selectMember(target, true); showToast(`已选中 ${target.userData.label}`); }
+        else showToast("当前参数未启用该类构件");
       });
     });
 
-    // Panel toggle
     document.getElementById("btn-toggle-panel").addEventListener("click", () => {
       document.getElementById("inspector-panel").classList.toggle("translate-x-[120%]");
     });
 
-    // Export Dual-Code IFC BOM JSON
+    // Export Buttons (IFC4, JSON BOM, OBJ)
+    document.getElementById("btn-export-ifc").addEventListener("click", exportIFC4);
+
     document.getElementById("btn-export-json").addEventListener("click", () => {
-      const payload = {
-        project: "30m Span Single-Story Steel Portal Frame",
-        dimensions: { span_m: SPAN, bay_m: BAY, num_bays: NUM_BAYS, total_length_m: TOTAL_LEN, eave_height_m: EAVE_H, ridge_height_m: RIDGE_H, roof_slope: "1:10" },
-        member_count: bomRecords.length,
-        members: bomRecords
-      };
+      const city = CITY_DB.find(c => c.id === params.cityId) || CITY_DB[0];
+      const payload = { project: `${params.span}m Steel Portal Frame (${city.label})`, params, gb_loads: calcCityGB(city), member_count: bomRecords.length, members: bomRecords };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "portal_frame_30m_IFC_DualCode_BOM.json";
-      a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `portal_frame_${params.span}m_DualCode_BOM.json`; a.click();
       URL.revokeObjectURL(url);
-      showToast(`已导出双规范 IFC 属性清单 (${bomRecords.length} 个构件)`);
+      showToast(`已导出双规范 BOM (${bomRecords.length} 个构件)`);
     });
 
-    // Export Lightweight OBJ 3D Geometry
     document.getElementById("btn-export-obj").addEventListener("click", () => {
-      let obj = "# 30m Span Steel Portal Frame (Generated by steel-structure-design-cn)\n";
-      let vOffset = 1;
-      const v = new THREE.Vector3();
+      let obj = `# Parametric Steel Portal Frame ${params.span}m x ${params.bay}m x ${params.eaveH}m\n`;
+      let vOffset = 1; const v = new THREE.Vector3();
       scene.updateMatrixWorld(true);
       interactiveMeshes.forEach(mesh => {
-        const pos = mesh.geometry.attributes.position;
-        if (!pos) return;
+        const pos = mesh.geometry.attributes.position; if (!pos) return;
         obj += `o ${mesh.userData.label}\n`;
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-          obj += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`;
-        }
+        for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); obj += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`; }
         const index = mesh.geometry.index;
-        if (index) {
-          for (let i = 0; i < index.count; i += 3) {
-            const a = index.getX(i) + vOffset;
-            const b = index.getX(i + 1) + vOffset;
-            const c = index.getX(i + 2) + vOffset;
-            obj += `f ${a} ${b} ${c}\n`;
-          }
-        } else {
-          for (let i = 0; i < pos.count; i += 3) {
-            obj += `f ${i + vOffset} ${i + 1 + vOffset} ${i + 2 + vOffset}\n`;
-          }
-        }
+        if (index) { for (let i = 0; i < index.count; i += 3) obj += `f ${index.getX(i)+vOffset} ${index.getX(i+1)+vOffset} ${index.getX(i+2)+vOffset}\n`; }
+        else { for (let i = 0; i < pos.count; i += 3) obj += `f ${i+vOffset} ${i+1+vOffset} ${i+2+vOffset}\n`; }
         vOffset += pos.count;
       });
       const blob = new Blob([obj], { type: "text/plain" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "portal_frame_30m_8m_9m.obj";
-      a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `portal_frame_${params.span}m_${params.bay}m_${params.eaveH}m.obj`; a.click();
       URL.revokeObjectURL(url);
-      showToast("已导出 3D 钢结构网格文件 (.obj)");
+      showToast("已导出 3D 网格文件 (.obj)");
     });
 
-    // Resize & Render Loop
     function onResize() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      camera.aspect = w / h;
+      camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
     }
     window.addEventListener("resize", onResize);
     onResize();
 
-    // Select first main column on startup so panel is rich immediately
-    const initialCol = interactiveMeshes.find(m => m.userData.specKey === "GZ");
-    if (initialCol) selectMember(initialCol);
+    // =========================================================================
+    // 7. v2.1 Natural Language Parser & URL Parameter Deep-Link Engine
+    // =========================================================================
+    const CITY_ALIASES = [
+      ["houston", ["休斯顿", "houston", "美标", "美国"]],
+      ["miami", ["迈阿密", "miami"]],
+      ["chicago", ["芝加哥", "chicago"]],
+      ["seattle", ["西雅图", "seattle"]],
+      ["hamburg", ["汉堡", "hamburg", "欧标", "德国"]],
+      ["munich", ["慕尼黑", "munich"]],
+      ["paris", ["巴黎", "paris", "法国"]],
+      ["london", ["伦敦", "london", "英国"]],
+      ["tokyo", ["东京", "tokyo", "日标", "日本"]],
+      ["sydney", ["悉尼", "sydney", "澳标", "澳大利亚", "澳洲"]],
+      ["dubai", ["迪拜", "dubai", "阿联酋"]],
+      ["riyadh", ["利雅得", "riyadh", "沙特"]],
+      ["hochiminh", ["胡志明", "hochiminh", "hcm", "越南"]],
+      ["beijing", ["北京", "beijing"]],
+      ["shanghai", ["上海", "shanghai"]],
+      ["guangzhou", ["广州", "guangzhou"]],
+      ["shenzhen", ["深圳", "shenzhen"]],
+      ["jinan", ["济南", "jinan"]],
+      ["qingdao", ["青岛", "qingdao"]],
+      ["harbin", ["哈尔滨", "harbin", "东北"]],
+      ["shenyang", ["沈阳", "shenyang"]],
+      ["urumqi", ["乌鲁木齐", "urumqi", "新疆"]],
+      ["haikou", ["海口", "haikou", "海南"]],
+      ["chengdu", ["成都", "chengdu", "四川"]],
+      ["lhasa", ["拉萨", "lhasa", "西藏"]]
+    ];
 
-    if (window.lucide) window.lucide.createIcons();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      syncCamera(false);
-      renderer.render(scene, camera);
+    function matchCityId(raw) {
+      if (!raw) return null;
+      const q = String(raw).trim().toLowerCase();
+      const exact = CITY_DB.find(c => c.id === q);
+      if (exact) return exact.id;
+      for (const [id, names] of CITY_ALIASES) {
+        if (names.some(n => q.includes(n))) return id;
+      }
+      return null;
     }
+
+    function snapValue(val, allowed) {
+      return allowed.reduce((best, cur) => Math.abs(cur - val) < Math.abs(best - val) ? cur : best, allowed[0]);
+    }
+
+    function clampStep(val, min, max, step) {
+      const clamped = Math.max(min, Math.min(max, val));
+      return Math.round(clamped / step) * step;
+    }
+
+    function syncControlsFromParams() {
+      citySel.value = params.cityId;
+      document.getElementById("input-span").value = params.span;
+      document.getElementById("input-bay").value = params.bay;
+      document.getElementById("input-bays").value = params.numBays;
+      document.getElementById("input-eave").value = params.eaveH;
+      document.getElementById("input-slope").value = String(params.slope);
+      document.getElementById("input-crane").value = String(params.craneTon);
+    }
+
+    function buildShareUrl() {
+      const slopeDenom = Math.round(1 / params.slope);
+      const sp = new URLSearchParams({
+        city: params.cityId,
+        span: String(params.span),
+        bay: String(params.bay),
+        bays: String(params.numBays),
+        eave: String(params.eaveH),
+        slope: String(slopeDenom),
+        crane: String(params.craneTon)
+      });
+      const base = (window.location.origin && window.location.origin !== "null" && window.location.protocol.startsWith("http"))
+        ? `${window.location.origin}${window.location.pathname}`
+        : "https://night-of-sen.github.io/steel-structure-design-cn/";
+      return `${base}?${sp.toString()}`;
+    }
+
+    function syncUrlFromParams() {
+      try {
+        if (window.location.protocol.startsWith("http")) {
+          const nextUrl = buildShareUrl();
+          window.history.replaceState(null, "", nextUrl);
+        }
+      } catch (_) {}
+    }
+
+    function parseNaturalLanguage(text) {
+      const raw = String(text || "").trim();
+      if (!raw) return { matched: [] };
+      const lower = raw.toLowerCase();
+      const matched = [];
+
+      const cityId = matchCityId(lower);
+      if (cityId) {
+        params.cityId = cityId;
+        const c = CITY_DB.find(x => x.id === cityId);
+        matched.push(`地点: ${c ? c.label.split(" (")[0] : cityId}`);
+      }
+
+      // Span: "36米跨" / "36m跨" / "跨度36" / "span 36"
+      const mSpan = lower.match(/(?:跨度|单跨|span)\s*[:：=]?\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:m|米)\s*跨/);
+      if (mSpan) {
+        const v = Number(mSpan[1] || mSpan[2]);
+        if (!Number.isNaN(v)) { params.span = clampStep(v, 15, 42, 1); matched.push(`跨度 ${params.span}m`); }
+      }
+
+      // Bay: "柱距7.5m" / "开间8" / "bay 7.5"
+      const mBay = lower.match(/(?:柱距|开间|bay)\s*[:：=]?\s*(\d+(?:\.\d+)?)/);
+      if (mBay) {
+        const v = Number(mBay[1]);
+        if (!Number.isNaN(v)) { params.bay = clampStep(v, 6, 10, 0.5); matched.push(`柱距 ${params.bay}m`); }
+      }
+
+      // Num bays or total length: "8跨" / "6 bays" / "总长60m"
+      const mBays = lower.match(/(?:纵向|共)?\s*(\d+)\s*(?:跨|间|bays)/);
+      const mLen = lower.match(/(?:总长|厂房长|长度|length)\s*[:：=]?\s*(\d+(?:\.\d+)?)/);
+      if (mBays && !/米跨|m跨/.test(mBays[0])) {
+        const v = Number(mBays[1]);
+        if (!Number.isNaN(v) && v <= 20) { params.numBays = clampStep(v, 3, 10, 1); matched.push(`${params.numBays}跨`); }
+      } else if (mLen) {
+        const L = Number(mLen[1]);
+        if (!Number.isNaN(L) && params.bay > 0) {
+          params.numBays = clampStep(Math.round(L / params.bay), 3, 10, 1);
+          matched.push(`总长约 ${(params.numBays * params.bay).toFixed(0)}m (${params.numBays}跨)`);
+        }
+      }
+
+      // Eave height: "檐高10m" / "檐口高度9.5" / "eave 10"
+      const mEave = lower.match(/(?:檐口高度|檐口|檐高|柱高|eave)\s*[:：=]?\s*(\d+(?:\.\d+)?)/);
+      if (mEave) {
+        const v = Number(mEave[1]);
+        if (!Number.isNaN(v)) { params.eaveH = clampStep(v, 6, 14, 0.5); matched.push(`檐高 ${params.eaveH}m`); }
+      }
+
+      // Slope: "1:12" / "1/15" / "坡度1:10"
+      const mSlope = lower.match(/1\s*[:：/]\s*(\d+(?:\.\d+)?)/);
+      if (mSlope) {
+        const denom = Number(mSlope[1]);
+        if (denom > 0) {
+          params.slope = snapValue(1 / denom, [0.1, 0.0833, 0.0667, 0.05]);
+          matched.push(`坡度 1:${Math.round(1 / params.slope)}`);
+        }
+      }
+
+      // Crane: "无吊车" / "20吨吊车" / "10t crane"
+      if (/无吊车|无行车|不带吊车|不要吊车|no\s*crane|crane\s*[:：=]?\s*0/.test(lower)) {
+        params.craneTon = 0;
+        matched.push("无吊车");
+      } else {
+        const mCrane = lower.match(/(\d+(?:\.\d+)?)\s*(?:t|吨)\s*(?:桥式)?(?:吊车|行车|crane)?|(?:吊车|行车|crane)\s*[:：=]?\s*(\d+(?:\.\d+)?)/);
+        if (mCrane) {
+          const v = Number(mCrane[1] || mCrane[2]);
+          if (!Number.isNaN(v)) {
+            params.craneTon = snapValue(v, [0, 5, 10, 15, 20]);
+            matched.push(params.craneTon > 0 ? `${params.craneTon}t 吊车` : "无吊车");
+          }
+        }
+      }
+
+      return { matched };
+    }
+
+    function runNaturalLanguageGenerate(text, sourceLabel) {
+      const res = parseNaturalLanguage(text);
+      syncControlsFromParams();
+      rebuildStructure();
+      syncUrlFromParams();
+      const statusEl = document.getElementById("nl-parse-status");
+      if (res.matched.length > 0) {
+        statusEl.textContent = `${sourceLabel || "已解析"}：${res.matched.join(" · ")}`;
+        statusEl.classList.remove("hidden");
+        showToast(`已按需求重建 3D 模型 (${res.matched.slice(0, 3).join(" / ")})`);
+      } else {
+        statusEl.textContent = "未识别到具体尺寸或城市关键词，试试输入如“哈尔滨 36米跨 8跨 檐高10m 20吨吊车”。";
+        statusEl.classList.remove("hidden");
+      }
+    }
+
+    function applyUrlParams() {
+      const searchStr = window.location.search || (window.location.hash.includes("?") ? window.location.hash.slice(window.location.hash.indexOf("?")) : "");
+      if (!searchStr) return;
+      const sp = new URLSearchParams(searchStr);
+      const q = sp.get("q") || sp.get("prompt");
+      const applied = [];
+
+      if (q) {
+        const nlInput = document.getElementById("input-nl-prompt");
+        if (nlInput) nlInput.value = q;
+        const r = parseNaturalLanguage(q);
+        applied.push(...r.matched);
+      }
+      if (sp.get("city")) {
+        const cid = matchCityId(sp.get("city"));
+        if (cid) { params.cityId = cid; applied.push(`city=${cid}`); }
+      }
+      if (sp.get("span")) {
+        const v = Number(sp.get("span"));
+        if (!Number.isNaN(v)) { params.span = clampStep(v, 15, 42, 1); applied.push(`span=${params.span}m`); }
+      }
+      if (sp.get("bay")) {
+        const v = Number(sp.get("bay"));
+        if (!Number.isNaN(v)) { params.bay = clampStep(v, 6, 10, 0.5); applied.push(`bay=${params.bay}m`); }
+      }
+      if (sp.get("bays")) {
+        const v = Number(sp.get("bays"));
+        if (!Number.isNaN(v)) { params.numBays = clampStep(v, 3, 10, 1); applied.push(`bays=${params.numBays}`); }
+      } else if (sp.get("length")) {
+        const L = Number(sp.get("length"));
+        if (!Number.isNaN(L) && params.bay > 0) {
+          params.numBays = clampStep(Math.round(L / params.bay), 3, 10, 1);
+          applied.push(`length=${params.numBays * params.bay}m`);
+        }
+      }
+      if (sp.get("eave")) {
+        const v = Number(sp.get("eave"));
+        if (!Number.isNaN(v)) { params.eaveH = clampStep(v, 6, 14, 0.5); applied.push(`eave=${params.eaveH}m`); }
+      }
+      if (sp.get("slope")) {
+        const rawSlope = sp.get("slope").trim();
+        let val = NaN;
+        if (rawSlope.includes(":")) {
+          const parts = rawSlope.split(":");
+          if (Number(parts[1]) > 0) val = Number(parts[0]) / Number(parts[1]);
+        } else {
+          const num = Number(rawSlope);
+          if (!Number.isNaN(num) && num > 0) val = num >= 1 ? (1 / num) : num;
+        }
+        if (!Number.isNaN(val)) {
+          params.slope = snapValue(val, [0.1, 0.0833, 0.0667, 0.05]);
+          applied.push(`slope=1:${Math.round(1 / params.slope)}`);
+        }
+      }
+      if (sp.get("crane") !== null && sp.get("crane") !== "") {
+        const v = Number(sp.get("crane"));
+        if (!Number.isNaN(v)) {
+          params.craneTon = snapValue(v, [0, 5, 10, 15, 20]);
+          applied.push(`crane=${params.craneTon}t`);
+        }
+      }
+
+      if (applied.length > 0) {
+        syncControlsFromParams();
+        const statusEl = document.getElementById("nl-parse-status");
+        if (statusEl) {
+          statusEl.textContent = `已通过 URL 参数直驱生成：${applied.join(" · ")}`;
+          statusEl.classList.remove("hidden");
+        }
+      }
+    }
+
+    // Bind NL Generator & Presets & Share Link Copy
+    document.getElementById("btn-nl-generate").addEventListener("click", () => {
+      runNaturalLanguageGenerate(document.getElementById("input-nl-prompt").value, "已解析需求");
+    });
+    document.getElementById("input-nl-prompt").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runNaturalLanguageGenerate(e.target.value, "已解析需求");
+      }
+    });
+    document.querySelectorAll(".nl-preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const txt = btn.dataset.preset;
+        document.getElementById("input-nl-prompt").value = txt;
+        runNaturalLanguageGenerate(txt, "快捷案例");
+      });
+    });
+
+    document.getElementById("btn-copy-link").addEventListener("click", () => {
+      const shareUrl = buildShareUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          showToast("已复制当前参数的 3D 直驱分享链接");
+        }).catch(() => fallbackCopy(shareUrl));
+      } else {
+        fallbackCopy(shareUrl);
+      }
+    });
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); showToast("已复制当前参数的 3D 直驱分享链接"); }
+      catch (_) { showToast("复制失败，请从地址栏手动复制"); }
+      document.body.removeChild(ta);
+    }
+
+    applyUrlParams();
+    rebuildStructure();
+    if (window.lucide) window.lucide.createIcons();
+    function animate() { requestAnimationFrame(animate); syncCamera(false); renderer.render(scene, camera); }
     animate();
   </script>
 </body>

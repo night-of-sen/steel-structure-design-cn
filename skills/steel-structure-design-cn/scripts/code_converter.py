@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Deterministic engineering conversion utilities for steel-structure-design-cn.
+Deterministic engineering conversion utilities for steel-structure-design-cn (v2.0).
 Supports:
-  1. Wind speed averaging-time & return-period conversion to GB 50009 w0 (kN/m^2)
-  2. Steel grade equivalence mapping (ASTM / EN / JIS / AS_NZS -> Chinese GB)
-  3. Rolled steel section mapping (AISC W-shapes / EN IPE & HEA -> GB/T 11263 H-beams)
-  4. Dual-code IFC PropertySet JSON generation
+  1. Built-in global & China major city wind/snow/seismic load database (`city`)
+  2. Wind speed averaging-time & return-period conversion to GB 50009 w0 (`wind`)
+  3. Steel grade equivalence mapping (ASTM / EN / JIS / AS_NZS -> Chinese GB) (`steel`)
+  4. Rolled steel section mapping (AISC W-shapes / EN IPE & HEA -> GB/T 11263 H-beams) (`section`)
+  5. Dual-code IFC PropertySet JSON generation (`ifc-spec`)
 """
 
 import argparse
@@ -15,13 +16,48 @@ import sys
 from typing import Dict, Any, List, Optional
 
 # Durst curve / WMO typical open-terrain gust factors relative to 10-min mean wind speed
-# v_avg / v_10min
 GUST_FACTOR_TO_10MIN = {
-    "3s": 1.43,      # ASCE 7 / AS/NZS 3-sec gust -> 10-min mean (approx 1.42-1.45 in open terrain)
+    "3s": 1.43,      # ASCE 7 / AS/NZS 3-sec gust -> 10-min mean
     "1min": 1.18,    # 1-min sustained -> 10-min mean
     "10min": 1.00,   # GB 50009 / EN 1991 / JIS standard
     "1h": 0.94,      # 1-hour mean -> 10-min mean
 }
+
+# Built-in representative global & China major city load database (50yr GB 50009 / ASCE 7-22 / EN 1991 / JIS / AS_NZS)
+# Note: Preliminary design reference values; verify against local official geotechnical & meteorological reports for final drawings.
+CITY_LOAD_DB: List[Dict[str, Any]] = [
+    # China (GB 50009-2012, 50-year basic wind pressure w0 & snow pressure s0 in kN/m2)
+    {"id": "beijing",   "cn": "北京",     "en": "Beijing",    "country": "中国",   "code": "GB 50009", "gb_w0": 0.45, "gb_s0": 0.40, "min_temp_c": -15, "seismic": "8度(0.20g)", "altitude_m": 44},
+    {"id": "shanghai",  "cn": "上海",     "en": "Shanghai",   "country": "中国",   "code": "GB 50009", "gb_w0": 0.55, "gb_s0": 0.20, "min_temp_c": -5,  "seismic": "7度(0.10g)", "altitude_m": 4},
+    {"id": "guangzhou", "cn": "广州",     "en": "Guangzhou",  "country": "中国",   "code": "GB 50009", "gb_w0": 0.50, "gb_s0": 0.00, "min_temp_c": 2,   "seismic": "7度(0.10g)", "altitude_m": 11},
+    {"id": "shenzhen",  "cn": "深圳",     "en": "Shenzhen",   "country": "中国",   "code": "GB 50009", "gb_w0": 0.75, "gb_s0": 0.00, "min_temp_c": 4,   "seismic": "7度(0.10g)", "altitude_m": 18},
+    {"id": "jinan",     "cn": "济南",     "en": "Jinan",      "country": "中国",   "code": "GB 50009", "gb_w0": 0.45, "gb_s0": 0.30, "min_temp_c": -12, "seismic": "7度(0.10g)", "altitude_m": 58},
+    {"id": "qingdao",   "cn": "青岛",     "en": "Qingdao",    "country": "中国",   "code": "GB 50009", "gb_w0": 0.60, "gb_s0": 0.20, "min_temp_c": -10, "seismic": "7度(0.10g)", "altitude_m": 77},
+    {"id": "harbin",    "cn": "哈尔滨",   "en": "Harbin",     "country": "中国",   "code": "GB 50009", "gb_w0": 0.55, "gb_s0": 0.45, "min_temp_c": -32, "seismic": "6度(0.05g)", "altitude_m": 143},
+    {"id": "shenyang",  "cn": "沈阳",     "en": "Shenyang",   "country": "中国",   "code": "GB 50009", "gb_w0": 0.50, "gb_s0": 0.45, "min_temp_c": -25, "seismic": "7度(0.10g)", "altitude_m": 45},
+    {"id": "urumqi",    "cn": "乌鲁木齐", "en": "Urumqi",     "country": "中国",   "code": "GB 50009", "gb_w0": 0.60, "gb_s0": 0.90, "min_temp_c": -28, "seismic": "8度(0.20g)", "altitude_m": 935},
+    {"id": "haikou",    "cn": "海口",     "en": "Haikou",     "country": "中国",   "code": "GB 50009", "gb_w0": 0.75, "gb_s0": 0.00, "min_temp_c": 8,   "seismic": "8度(0.30g)", "altitude_m": 14},
+    {"id": "chengdu",   "cn": "成都",     "en": "Chengdu",    "country": "中国",   "code": "GB 50009", "gb_w0": 0.30, "gb_s0": 0.10, "min_temp_c": -2,  "seismic": "7度(0.10g)", "altitude_m": 506},
+    {"id": "xian",      "cn": "西安",     "en": "Xian",       "country": "中国",   "code": "GB 50009", "gb_w0": 0.35, "gb_s0": 0.25, "min_temp_c": -10, "seismic": "8度(0.20g)", "altitude_m": 398},
+    {"id": "wuhan",     "cn": "武汉",     "en": "Wuhan",      "country": "中国",   "code": "GB 50009", "gb_w0": 0.35, "gb_s0": 0.50, "min_temp_c": -6,  "seismic": "6度(0.05g)", "altitude_m": 24},
+    # USA (ASCE 7-22 Risk Category II: 3s gust 700yr MRI wind speed m/s, ground snow pg kN/m2)
+    {"id": "houston",   "cn": "休斯顿",   "en": "Houston",    "country": "美国",   "code": "ASCE 7-22", "wind_speed": 55.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 0.00, "min_temp_c": -5,  "seismic": "低烈度(SDC A)", "altitude_m": 15},
+    {"id": "miami",     "cn": "迈阿密",   "en": "Miami",      "country": "美国",   "code": "ASCE 7-22", "wind_speed": 78.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 0.00, "min_temp_c": 5,   "seismic": "低烈度(SDC A)", "altitude_m": 2},
+    {"id": "chicago",   "cn": "芝加哥",   "en": "Chicago",    "country": "美国",   "code": "ASCE 7-22", "wind_speed": 47.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 1.20, "min_temp_c": -25, "seismic": "低烈度(SDC A/B)", "altitude_m": 182},
+    {"id": "seattle",   "cn": "西雅图",   "en": "Seattle",    "country": "美国",   "code": "ASCE 7-22", "wind_speed": 44.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 0.96, "min_temp_c": -8,  "seismic": "高烈度(SDC D)", "altitude_m": 56},
+    {"id": "la",        "cn": "洛杉矶",   "en": "Los Angeles","country": "美国",   "code": "ASCE 7-22", "wind_speed": 42.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 0.00, "min_temp_c": 2,   "seismic": "高烈度(SDC D/E)", "altitude_m": 89},
+    {"id": "denver",    "cn": "丹佛",     "en": "Denver",     "country": "美国",   "code": "ASCE 7-22", "wind_speed": 51.0, "averaging": "3s", "return_yr": 700, "snow_kn_m2": 1.44, "min_temp_c": -22, "seismic": "低烈度(SDC B)", "altitude_m": 1609},
+    # Europe (EN 1991-1-3/1-4: 10-min 50yr vb0 m/s, ground snow sk kN/m2)
+    {"id": "hamburg",   "cn": "汉堡",     "en": "Hamburg",    "country": "德国",   "code": "EN 1991",   "wind_speed": 27.5, "averaging": "10min", "return_yr": 50, "snow_kn_m2": 0.85, "min_temp_c": -14, "seismic": "非抗震区", "altitude_m": 12},
+    {"id": "munich",    "cn": "慕尼黑",   "en": "Munich",     "country": "德国",   "code": "EN 1991",   "wind_speed": 22.5, "averaging": "10min", "return_yr": 50, "snow_kn_m2": 1.45, "min_temp_c": -18, "seismic": "低烈度", "altitude_m": 519},
+    {"id": "paris",     "cn": "巴黎",     "en": "Paris",      "country": "法国",   "code": "EN 1991",   "wind_speed": 24.0, "averaging": "10min", "return_yr": 50, "snow_kn_m2": 0.45, "min_temp_c": -10, "seismic": "极低烈度(Zone 1)", "altitude_m": 35},
+    {"id": "london",    "cn": "伦敦",     "en": "London",     "country": "英国",   "code": "EN 1991",   "wind_speed": 21.5, "averaging": "10min", "return_yr": 50, "snow_kn_m2": 0.40, "min_temp_c": -8,  "seismic": "非抗震区", "altitude_m": 25},
+    # Asia-Pacific & Middle East
+    {"id": "tokyo",     "cn": "东京",     "en": "Tokyo",      "country": "日本",   "code": "JIS / AIJ", "wind_speed": 34.0, "averaging": "10min", "return_yr": 50, "snow_kn_m2": 0.60, "min_temp_c": -5,  "seismic": "极高抗震(Z=1.0)", "altitude_m": 40},
+    {"id": "sydney",    "cn": "悉尼",     "en": "Sydney",     "country": "澳大利亚","code": "AS/NZS 1170","wind_speed": 45.0, "averaging": "3s",    "return_yr": 500,"snow_kn_m2": 0.00, "min_temp_c": 4,   "seismic": "低烈度(kpZ=0.08)", "altitude_m": 19},
+    {"id": "dubai",     "cn": "迪拜",     "en": "Dubai",      "country": "阿联酋", "code": "ASCE 7 / UAE","wind_speed": 45.0,"averaging": "3s",    "return_yr": 700,"snow_kn_m2": 0.00, "min_temp_c": 10,  "seismic": "中烈度(SDC C)", "altitude_m": 5},
+    {"id": "riyadh",    "cn": "利雅得",   "en": "Riyadh",     "country": "沙特",   "code": "SBC 301",   "wind_speed": 42.0, "averaging": "3s",    "return_yr": 700,"snow_kn_m2": 0.00, "min_temp_c": 2,   "seismic": "低烈度(SDC A)", "altitude_m": 612},
+]
 
 # Steel grade equivalence database (nominal fy/fu for t <= 16mm)
 STEEL_GRADE_DB: Dict[str, Dict[str, Dict[str, Any]]] = {
@@ -150,7 +186,7 @@ FOREIGN_PROFILES: Dict[str, Dict[str, Dict[str, float]]] = {
     }
 }
 
-# Standard GB/T 11263 Hot-Rolled H-beams (representative catalog)
+# Standard GB/T 11263 Hot-Rolled H-beams
 GB_H_BEAMS: List[Dict[str, Any]] = [
     {"name": "HN200x100x5.5x8",   "series": "HN", "H": 200, "B": 100, "tw": 5.5, "tf": 8.0,  "mass": 21.3, "A": 27.16,  "Ix": 1840,   "Wx": 184},
     {"name": "HN250x125x6x9",     "series": "HN", "H": 250, "B": 125, "tw": 6.0, "tf": 9.0,  "mass": 29.6, "A": 37.66,  "Ix": 4050,   "Wx": 324},
@@ -174,14 +210,21 @@ GB_H_BEAMS: List[Dict[str, Any]] = [
 ]
 
 
+def recommend_quality_by_temp(min_temp_c: float) -> Dict[str, str]:
+    if min_temp_c > 0:
+        return {"quality": "B", "impact": "20C 冲击功 >= 27J"}
+    elif min_temp_c > -20:
+        return {"quality": "C", "impact": "0C 冲击功 >= 27J"}
+    elif min_temp_c > -40:
+        return {"quality": "D", "impact": "-20C 冲击功 >= 27J"}
+    return {"quality": "E", "impact": "-40C 冲击功 >= 27J"}
+
+
 def convert_wind(speed: float, averaging: str, return_period: float, target_return: float, altitude_m: float = 0.0) -> Dict[str, Any]:
     if averaging not in GUST_FACTOR_TO_10MIN:
         raise ValueError(f"Unsupported averaging time '{averaging}'. Choose from {list(GUST_FACTOR_TO_10MIN.keys())}")
-    # 1. Convert averaging time to 10-min mean
     v_10min_src_return = speed / GUST_FACTOR_TO_10MIN[averaging]
 
-    # 2. Return period adjustment using EN 1991-1-4 / Gumbel approximation:
-    # c_prob(R) = ((1 - K * ln(-ln(1 - 1/R))) / (1 - K * ln(-ln(0.98))))^n, with K=0.2, n=0.5
     def c_prob(R: float) -> float:
         p = 1.0 / max(R, 2.0)
         num = 1.0 - 0.2 * math.log(-math.log(1.0 - p))
@@ -190,11 +233,8 @@ def convert_wind(speed: float, averaging: str, return_period: float, target_retu
 
     ratio_return = c_prob(target_return) / c_prob(return_period)
     v_10min_target = v_10min_src_return * ratio_return
-
-    # 3. Air density adjustment by altitude (GB 50009 E.2.2 approx: rho = 1.25 * exp(-0.0001 * z))
     rho = 1.25 * math.exp(-0.0001 * max(altitude_m, 0.0))
     w0_kn_m2 = 0.5 * rho * (v_10min_target ** 2) / 1000.0
-    # Standard sea-level GB 50009 simplified formula: v^2 / 1600
     w0_standard_kn_m2 = (v_10min_target ** 2) / 1600.0
 
     return {
@@ -218,28 +258,73 @@ def convert_wind(speed: float, averaging: str, return_period: float, target_retu
     }
 
 
+def query_city_loads(query: Optional[str] = None, list_all: bool = False) -> Dict[str, Any]:
+    if list_all:
+        return {
+            "total_cities": len(CITY_LOAD_DB),
+            "cities": [
+                {"id": c["id"], "cn": c["cn"], "en": c["en"], "country": c["country"], "code": c["code"]}
+                for c in CITY_LOAD_DB
+            ]
+        }
+    if not query:
+        raise ValueError("Please provide --query <city_name> or --list.")
+    q = query.strip().lower()
+    matched = None
+    for c in CITY_LOAD_DB:
+        if q in c["id"] or q in c["cn"].lower() or q in c["en"].lower():
+            matched = c
+            break
+    if not matched:
+        raise ValueError(f"City '{query}' not found in built-in database. Use --list to inspect available cities.")
+
+    q_info = recommend_quality_by_temp(matched["min_temp_c"])
+    if matched["code"] == "GB 50009":
+        return {
+            "city": {"cn": matched["cn"], "en": matched["en"], "country": matched["country"], "altitude_m": matched["altitude_m"]},
+            "local_code": "GB 50009-2012",
+            "gb50009_direct": {
+                "w0_50yr_kn_m2": matched["gb_w0"],
+                "s0_50yr_kn_m2": matched["gb_s0"],
+                "seismic": matched["seismic"],
+                "min_design_temp_c": matched["min_temp_c"],
+                "recommended_q355_grade": f"Q355{q_info['quality']} ({q_info['impact']})",
+            },
+            "note": "数据为 GB 50009 常见城市参考值，正式施工图请核对项目所在区县最新规范附录。"
+        }
+
+    wind_conv = convert_wind(
+        matched["wind_speed"], matched["averaging"], matched["return_yr"], 50.0, matched["altitude_m"]
+    )
+    return {
+        "city": {"cn": matched["cn"], "en": matched["en"], "country": matched["country"], "altitude_m": matched["altitude_m"]},
+        "local_code": matched["code"],
+        "local_parameters": {
+            "wind_speed_m_s": matched["wind_speed"],
+            "averaging_time": matched["averaging"],
+            "return_period_yr": matched["return_yr"],
+            "ground_snow_kn_m2": matched["snow_kn_m2"],
+            "seismic": matched["seismic"],
+            "min_design_temp_c": matched["min_temp_c"],
+        },
+        "gb50009_converted": {
+            "recommended_w0_50yr_kn_m2": wind_conv["converted_gb50009"]["recommended_w0_kn_m2"],
+            "v10_50yr_m_s": wind_conv["converted_gb50009"]["v10_target_m_s"],
+            "s0_50yr_kn_m2": matched["snow_kn_m2"],
+            "recommended_q355_grade": f"Q355{q_info['quality']} ({q_info['impact']})",
+        },
+        "note": "涉外城市数据为典型分区参考值，正式报审须以 ASCE 7 Hazard Tool / Eurocodes Zoning API 或当地岩土气象报告为准。"
+    }
+
+
 def map_steel_grade(standard: str, grade: str, min_temp_c: float = 0.0) -> Dict[str, Any]:
     std = standard.upper().replace("-", "_")
     grd = grade.upper()
     if std not in STEEL_GRADE_DB or grd not in STEEL_GRADE_DB[std]:
         raise ValueError(f"Grade '{grade}' under '{standard}' not found in local database.")
     entry = STEEL_GRADE_DB[std][grd]
-
-    # Determine quality level B/C/D/E by minimum working temperature (GB 50017-2017 Table 4.3.2 guidance)
-    if min_temp_c > 0:
-        quality = "B"
-        impact_req = "20C 冲击功 >= 27J"
-    elif min_temp_c > -20:
-        quality = "C"
-        impact_req = "0C 冲击功 >= 27J"
-    elif min_temp_c > -40:
-        quality = "D"
-        impact_req = "-20C 冲击功 >= 27J"
-    else:
-        quality = "E"
-        impact_req = "-40C 冲击功 >= 27J"
-
-    gb_full = f"{entry['gb_grade_base']}{quality}"
+    q_info = recommend_quality_by_temp(min_temp_c)
+    gb_full = f"{entry['gb_grade_base']}{q_info['quality']}"
     return {
         "source": {"standard": std, "grade": grd, "fy_mpa": entry["fy_mpa"], "fu_mpa": entry["fu_mpa"]},
         "gb_equivalent": {
@@ -249,7 +334,7 @@ def map_steel_grade(standard: str, grade: str, min_temp_c: float = 0.0) -> Dict[
             "gb_design_f_t_le_16mm_mpa": entry["gb_f_le16_mpa"],
             "gb_design_f_t_16_40mm_mpa": entry["gb_f_16_40_mpa"],
             "min_service_temp_c": min_temp_c,
-            "impact_toughness": impact_req,
+            "impact_toughness": q_info["impact"],
         },
         "notes": entry["notes"],
     }
@@ -262,13 +347,11 @@ def map_section(standard: str, profile: str, prefer_series: Optional[str] = None
         raise ValueError(f"Profile '{profile}' under '{standard}' not found in local catalog.")
     src = FOREIGN_PROFILES[std][prof]
 
-    # Filter GB H-beams that satisfy Wx >= src.Wx and Ix >= src.Ix
     candidates = []
     for gb in GB_H_BEAMS:
         if prefer_series and gb["series"] != prefer_series.upper():
             continue
         if gb["Wx"] >= src["Wx"] * 0.98 and gb["Ix"] >= src["Ix"] * 0.98:
-            # Score by lowest mass penalty, then closest section depth H
             mass_diff = gb["mass"] - src["mass"]
             depth_diff = abs(gb["H"] - src["H"])
             candidates.append((gb["mass"], depth_diff, mass_diff, gb))
@@ -329,8 +412,12 @@ def generate_ifc_spec(member_id: str, local_std: str, local_profile: str, local_
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Steel Structure Design CN Converter CLI")
+    parser = argparse.ArgumentParser(description="Steel Structure Design CN Converter CLI (v2.0)")
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_city = sub.add_parser("city", help="Query built-in China/Global city wind, snow, and seismic loads")
+    p_city.add_argument("--query", type=str, default=None, help="City name in Chinese or English, e.g. 休斯顿, 哈尔滨, Hamburg")
+    p_city.add_argument("--list", action="store_true", help="List all built-in cities")
 
     p_wind = sub.add_parser("wind", help="Convert wind speed to GB 50009 basic wind pressure w0")
     p_wind.add_argument("--speed", type=float, required=True, help="Wind speed in m/s")
@@ -358,7 +445,9 @@ def main():
 
     args = parser.parse_args()
     try:
-        if args.cmd == "wind":
+        if args.cmd == "city":
+            res = query_city_loads(args.query, args.list)
+        elif args.cmd == "wind":
             res = convert_wind(args.speed, args.averaging, args.return_period, args.target_return, args.altitude)
         elif args.cmd == "steel":
             res = map_steel_grade(args.standard, args.grade, args.min_temp)
