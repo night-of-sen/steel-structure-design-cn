@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dual-Code Steel Member IFC PropertySet Template",
+  "description": "Standard property set structure for tagging 3D steel members with both local foreign design code and Chinese GB equivalent annotations.",
+  "type": "object",
+  "properties": {
+    "MemberId": {
+      "type": "string",
+      "description": "Unique member tag in 3D model, e.g. GL-1, GZ-1, B-01"
+    },
+    "IfcEntity": {
+      "type": "string",
+      "enum": ["IfcBeam", "IfcColumn", "IfcMember", "IfcPlate"]
+    },
+    "Pset_LocalCodeAnnotation": {
+      "type": "object",
+      "properties": {
+        "DesignCode": { "type": "string", "examples": ["AISC 360-22", "EN 1993-1-1", "JIS", "AS 4100"] },
+        "LoadCode": { "type": "string", "examples": ["ASCE 7-22", "EN 1991-1-4"] },
+        "LocalProfile": { "type": "string", "examples": ["W16X40", "IPE300", "HEA300"] },
+        "LocalMaterialGrade": { "type": "string", "examples": ["ASTM A992", "EN S355J2"] },
+        "LocalGoverningUtilization": { "type": "number", "minimum": 0, "maximum": 1.5 }
+      },
+      "required": ["DesignCode", "LocalProfile", "LocalMaterialGrade"]
+    },
+    "Pset_GBMapping": {
+      "type": "object",
+      "properties": {
+        "TargetCode": { "type": "string", "default": "GB 50017-2017 / GB/T 11263-2017" },
+        "GBEquivalentProfile": { "type": "string", "examples": ["HN400x200x8x13", "HW300x300x10x15"] },
+        "GBEquivalentMaterial": { "type": "string", "examples": ["Q355B", "Q355C", "Q355D", "Q235B"] },
+        "GBDesignStrength_MPa": { "type": "number" },
+        "CorrosionProtection": { "type": "string", "examples": ["ISO 12944 C4 High", "环氧富锌底漆+环氧云铁中间漆+聚氨酯面漆"] },
+        "FireResistanceRating_h": { "type": "number", "examples": [1.5, 2.0, 2.5] },
+        "ContainerShippingSplit": { "type": "boolean" },
+        "VerificationStatus": {
+          "type": "string",
+          "enum": ["PRELIMINARY_AI_MAPPED_REQUIRES_RSE_REVIEW", "VERIFIED_BY_RSE"]
+        }
+      },
+      "required": ["TargetCode", "GBEquivalentProfile", "GBEquivalentMaterial", "VerificationStatus"]
+    }
+  },
+  "required": ["MemberId", "IfcEntity", "Pset_LocalCodeAnnotation", "Pset_GBMapping"]
+}
