@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>钢结构 3D 初步设计平台 v3.0 · 多体系 / 动态选截面 / 双规范 / IFC4</title>
+  <title>钢结构 3D 初步设计平台 v3.0.1 · 多体系 / 动态选截面 / 双规范 / IFC4</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M6 24V12l10-6 10 6v12M6 12h20M16 6v18' stroke='%23ffffff' stroke-width='2.2' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -43,7 +41,7 @@
   <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
     <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto max-w-full">
       <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-        <i data-lucide="building-2" class="w-4 h-4"></i>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12M5 9h14M12 4v17"/></svg>
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
@@ -709,45 +707,106 @@
     }
 
     // =========================================================================
-    // 4. Three.js Scene & Camera Setup
+    // 4. Resilient Three.js Scene & WebGL Setup (Decoupled from UI & Sizing Engine)
     // =========================================================================
     const viewport = document.getElementById("viewport");
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf4f6f9);
-    scene.fog = new THREE.Fog(0xf4f6f9, 130, 320);
+    let has3D = false;
+    let scene = null, camera = null, renderer = null;
+    let layers = { frame: null, crane: null, windCol: null, purlin: null, bracing: null, grid: null };
+    let raycaster = null, pointer = null;
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 600);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    viewport.appendChild(renderer.domElement);
+    function show3DFallback(reason) {
+      viewport.innerHTML = `
+        <div class="w-full h-full flex items-center justify-center p-6 pointer-events-auto">
+          <div class="max-w-md rounded-2xl bg-white/95 border border-slate-200 shadow-lg p-6 text-center space-y-3">
+            <div class="w-11 h-11 mx-auto rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center font-bold text-lg">3D</div>
+            <h2 class="text-sm font-bold text-slate-900">当前环境未启用 WebGL 3D 视口</h2>
+            <p class="text-xs text-slate-600 leading-relaxed">${reason || "浏览器硬件加速已关闭或 3D 渲染上下文不可用。"}</p>
+            <p class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
+              右侧 25 城风雪震换算、动态国标/美标选截面、应力比校核、工程量统计以及 <strong>导出 IFC4 / BOM / 简报</strong> 均可正常使用。
+            </p>
+          </div>
+        </div>`;
+    }
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.88));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-    dirLight.position.set(42, 65, 48);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
-    dirLight.shadow.camera.left = -65; dirLight.shadow.camera.right = 65;
-    dirLight.shadow.camera.top = 65; dirLight.shadow.camera.bottom = -65;
-    dirLight.shadow.camera.far = 220;
-    scene.add(dirLight);
+    function init3DEngine() {
+      if (has3D) return true;
+      if (typeof THREE === "undefined") {
+        show3DFallback("正在尝试从备用 CDN 加载 Three.js 3D 引擎，请稍候...");
+        return false;
+      }
+      try {
+        viewport.innerHTML = "";
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf4f6f9);
+        scene.fog = new THREE.Fog(0xf4f6f9, 130, 320);
 
-    const groundPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(360, 360),
-      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.95 })
-    );
-    groundPlane.rotation.x = -Math.PI / 2;
-    groundPlane.position.y = -0.02;
-    groundPlane.receiveShadow = true;
-    scene.add(groundPlane);
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 600);
+        renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        viewport.appendChild(renderer.domElement);
 
-    const layers = {
-      frame: new THREE.Group(), crane: new THREE.Group(), windCol: new THREE.Group(),
-      purlin: new THREE.Group(), bracing: new THREE.Group(), grid: new THREE.Group()
-    };
-    Object.values(layers).forEach(g => scene.add(g));
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.88));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(42, 65, 48);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.left = -65; dirLight.shadow.camera.right = 65;
+        dirLight.shadow.camera.top = 65; dirLight.shadow.camera.bottom = -65;
+        dirLight.shadow.camera.far = 220;
+        scene.add(dirLight);
+
+        const groundPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(360, 360),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.95 })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -0.02;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+
+        layers = {
+          frame: new THREE.Group(), crane: new THREE.Group(), windCol: new THREE.Group(),
+          purlin: new THREE.Group(), bracing: new THREE.Group(), grid: new THREE.Group()
+        };
+        Object.values(layers).forEach(g => scene.add(g));
+        raycaster = new THREE.Raycaster();
+        pointer = new THREE.Vector2();
+        has3D = true;
+        return true;
+      } catch (err) {
+        has3D = false;
+        show3DFallback(`WebGL 初始化受限 (${err && err.message ? err.message : "GPU 上下文不可用"})。`);
+        return false;
+      }
+    }
+
+    function loadThreeFallbackCDN(urls, idx) {
+      if (typeof THREE !== "undefined") {
+        if (init3DEngine()) { initCamState(); rebuildStructure(); startAnimateLoop(); }
+        return;
+      }
+      if (idx >= urls.length) {
+        show3DFallback("外部 Three.js CDN 均加载超时（可能受当前网络限制），请检查网络后刷新重试。");
+        return;
+      }
+      const sc = document.createElement("script");
+      sc.src = urls[idx];
+      sc.onload = () => {
+        if (typeof THREE !== "undefined" && init3DEngine()) {
+          initCamState();
+          rebuildStructure();
+          startAnimateLoop();
+        } else {
+          loadThreeFallbackCDN(urls, idx + 1);
+        }
+      };
+      sc.onerror = () => loadThreeFallbackCDN(urls, idx + 1);
+      document.head.appendChild(sc);
+    }
 
     let interactiveMeshes = [];
     let bomRecords = [];
@@ -756,17 +815,20 @@
     let quantityStats = { primaryTon: 0, secondaryTon: 0, connTon: 0, totalTon: 0, paintM2: 0, areaM2: 1 };
 
     function clearLayers() {
-      Object.values(layers).forEach(g => {
-        while (g.children.length > 0) {
-          const ch = g.children[0];
-          if (ch.geometry) ch.geometry.dispose();
-          if (ch.material) {
-            if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose());
-            else ch.material.dispose();
+      if (has3D) {
+        Object.values(layers).forEach(g => {
+          if (!g) return;
+          while (g.children.length > 0) {
+            const ch = g.children[0];
+            if (ch.geometry) ch.geometry.dispose();
+            if (ch.material) {
+              if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose());
+              else ch.material.dispose();
+            }
+            g.remove(ch);
           }
-          g.remove(ch);
-        }
-      });
+        });
+      }
       interactiveMeshes = [];
       bomRecords = [];
       selectedMesh = null;
@@ -775,6 +837,7 @@
     }
 
     function createHSectionGeo(h, b, tw, tf, len) {
+      if (!has3D) return null;
       const shape = new THREE.Shape();
       const hw = b / 2, hh = h / 2, htw = tw / 2;
       shape.moveTo(-hw, -hh); shape.lineTo(hw, -hh); shape.lineTo(hw, -hh + tf);
@@ -797,16 +860,19 @@
     function addMember(specKey, label, geo, pos, rot, lenM, ifcDim, quat = null, opacity = 1.0) {
       const spec = MEMBER_SPECS[specKey];
       if (!spec) return null;
-      const mat = makeMat(spec.colorType, opacity);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(pos[0], pos[1], pos[2]);
-      if (quat) mesh.quaternion.copy(quat);
-      else if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-      mesh.castShadow = opacity >= 1;
-      mesh.receiveShadow = true;
-      mesh.userData = { specKey, label, origColor: spec.colorType, lenM, opacity };
-      layers[spec.layer].add(mesh);
-      interactiveMeshes.push(mesh);
+      let mesh = null;
+      if (has3D && geo && layers[spec.layer]) {
+        const mat = makeMat(spec.colorType, opacity);
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+        if (quat) mesh.quaternion.copy(quat);
+        else if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+        mesh.castShadow = opacity >= 1;
+        mesh.receiveShadow = true;
+        mesh.userData = { specKey, label, origColor: spec.colorType, lenM, opacity };
+        layers[spec.layer].add(mesh);
+        interactiveMeshes.push(mesh);
+      }
 
       const city = CITY_DB.find(c => c.id === params.cityId) || CITY_DB[0];
       const gb = calcCityGB(city);
@@ -824,17 +890,21 @@
     }
 
     function addRodBetween(specKey, label, p1, p2, radius) {
-      const v1 = new THREE.Vector3(...p1), v2 = new THREE.Vector3(...p2);
-      const dir = new THREE.Vector3().subVectors(v2, v1);
-      const len = dir.length();
+      const dx = p2[0] - p1[0], dy = p2[1] - p1[1], dz = p2[2] - p1[2];
+      const len = Math.hypot(dx, dy, dz);
       if (len < 0.05) return;
+      const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2, (p1[2] + p2[2]) / 2];
+      if (!has3D) {
+        addMember(specKey, label, null, mid, null, len, { type: "ROD", r: radius, p1, p2 }, null);
+        return;
+      }
       const geo = new THREE.CylinderGeometry(radius, radius, len, 10);
-      const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
-      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-      addMember(specKey, label, geo, [mid.x, mid.y, mid.z], null, len, { type: "ROD", r: radius, p1, p2 }, quat);
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+      addMember(specKey, label, geo, mid, null, len, { type: "ROD", r: radius, p1, p2 }, quat);
     }
 
     function addPedestal(x, z, w, d, h = 0.45, hasStiffeners = true) {
+      if (!has3D) return;
       const ped = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
         new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 })
@@ -864,6 +934,7 @@
     }
 
     function addAxisGrid(totalW, totalL, xPositions, zPositions) {
+      if (!has3D) return;
       const gridSize = Math.max(totalW, totalL) + 28;
       const gridHelper = new THREE.GridHelper(gridSize, Math.round(gridSize / 2), 0xcbd5e1, 0xe2e8f0);
       gridHelper.position.y = 0.005;
@@ -883,8 +954,17 @@
     }
 
     // =========================================================================
-    // 5. Three Structural System 3D Builders
+    // 5. Three Structural System 3D Builders (Safe in both 3D & Headless Mode)
     // =========================================================================
+    const mkBox = (w, h, d) => (has3D ? new THREE.BoxGeometry(w, h, d) : null);
+    const cloneGeo = g => (has3D && g ? g.clone() : null);
+    const mkEulerQuat = (ax, ay, az, bx, by, bz) => {
+      if (!has3D) return null;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(ax, ay, az));
+      if (bx !== undefined) q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(bx, by, bz)));
+      return q;
+    };
+    const mkAxisQuat = (x, y, z, ang) => (has3D ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), ang) : null);
     function buildPortalSystem() {
       const S = params.span, B = params.bay, N = params.numBays, H = params.eaveH;
       const numSpans = params.spansCount;
@@ -906,29 +986,29 @@
       const rafSec = MEMBER_SPECS.GL.sec;
       const midSec = MEMBER_SPECS.ZZ.sec;
       const colGeo = createHSectionGeo(colSec.H, colSec.B, colSec.tw, colSec.tf, H);
-      const midColGeo = new THREE.BoxGeometry(midSec.B, H, midSec.H);
+      const midColGeo = mkBox(midSec.B, H, midSec.H);
       const rafterGeo = createHSectionGeo(rafSec.H, rafSec.B, rafSec.tw, rafSec.tf, halfLen);
-      const haunchGeo = new THREE.BoxGeometry(1.4, rafSec.H * 0.45, rafSec.B * 0.85);
-      const endPlateGeo = new THREE.BoxGeometry(0.06, rafSec.H * 1.35, rafSec.B * 1.15);
+      const haunchGeo = mkBox(1.4, rafSec.H * 0.45, rafSec.B * 0.85);
+      const endPlateGeo = mkBox(0.06, rafSec.H * 1.35, rafSec.B * 1.15);
 
       const craneH = Math.max(4.5, H - 2.3);
       const craneSec = MEMBER_SPECS.DCL.sec;
       const craneGeo = params.craneTon > 0 ? createHSectionGeo(craneSec.H, craneSec.B, craneSec.tw, craneSec.tf, B) : null;
-      const corbelGeo = new THREE.BoxGeometry(0.95, 0.52, colSec.B * 0.9);
+      const corbelGeo = mkBox(0.95, 0.52, colSec.B * 0.9);
 
       // 1. Portal Frames (Single or Multi-Span) + Haunches + Crane Corbels + End Plates
       for (let i = 0; i <= N; i++) {
         const z = zLines[i];
         // Outer columns
-        addMember("GZ", `GZ-${i+1}A`, colGeo.clone(), [-halfW, H/2, z], [Math.PI/2, 0, Math.PI/2], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
-        addMember("GZ", `GZ-${i+1}B`, colGeo.clone(), [halfW,  H/2, z], [Math.PI/2, 0, Math.PI/2], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
+        addMember("GZ", `GZ-${i+1}A`, cloneGeo(colGeo), [-halfW, H/2, z], [Math.PI/2, 0, Math.PI/2], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
+        addMember("GZ", `GZ-${i+1}B`, cloneGeo(colGeo), [halfW,  H/2, z], [Math.PI/2, 0, Math.PI/2], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
         addPedestal(-halfW, z, 1.25, 1.05, 0.48, true);
         addPedestal(halfW,  z, 1.25, 1.05, 0.48, true);
 
         // Interior valley columns for multi-span
         for (let s = 1; s < numSpans; s++) {
           const mx = xLines[s];
-          addMember("ZZ", `ZZ-${i+1}-${s}`, midColGeo.clone(), [mx, H/2, z], [0, 0, 0], H, { type: "H", h: midSec.H, b: midSec.B, axis: "Y" });
+          addMember("ZZ", `ZZ-${i+1}-${s}`, cloneGeo(midColGeo), [mx, H/2, z], [0, 0, 0], H, { type: "H", h: midSec.H, b: midSec.B, axis: "Y" });
           addPedestal(mx, z, 1.1, 1.1, 0.48, true);
         }
 
@@ -938,21 +1018,21 @@
           const midY = H + ridgeRise / 2;
 
           // Left half rafter
-          const qL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI/2, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-angle, 0, 0)));
-          addMember("GL", `GL-${i+1}-S${s+1}L`, rafterGeo.clone(), [xL + S/4, midY, z], null, halfLen, { type: "H", h: rafSec.H, b: rafSec.B, axis: "X", slope: params.slope }, qL);
+          const qL = mkEulerQuat(0, Math.PI/2, 0, -angle, 0, 0);
+          addMember("GL", `GL-${i+1}-S${s+1}L`, cloneGeo(rafterGeo), [xL + S/4, midY, z], null, halfLen, { type: "H", h: rafSec.H, b: rafSec.B, axis: "X", slope: params.slope }, qL);
           // Right half rafter
-          const qR = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI/2, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(angle, 0, 0)));
-          addMember("GL", `GL-${i+1}-S${s+1}R`, rafterGeo.clone(), [xR - S/4, midY, z], null, halfLen, { type: "H", h: rafSec.H, b: rafSec.B, axis: "X", slope: -params.slope }, qR);
+          const qR = mkEulerQuat(0, Math.PI/2, 0, angle, 0, 0);
+          addMember("GL", `GL-${i+1}-S${s+1}R`, cloneGeo(rafterGeo), [xR - S/4, midY, z], null, halfLen, { type: "H", h: rafSec.H, b: rafSec.B, axis: "X", slope: -params.slope }, qR);
 
           // Knee haunches (加腋) & End plates at eaves and ridge
-          addMember("JD", `JD-Haunch-${i+1}-S${s+1}L`, haunchGeo.clone(), [xL + 0.85, H - 0.12, z], [0, 0, -0.22], 1.4, { type: "PLATE" });
-          addMember("JD", `JD-Haunch-${i+1}-S${s+1}R`, haunchGeo.clone(), [xR - 0.85, H - 0.12, z], [0, 0, 0.22], 1.4, { type: "PLATE" });
-          addMember("JD", `JD-RidgePlate-${i+1}-S${s+1}`, endPlateGeo.clone(), [xMid, ridgeH, z], [0, 0, 0], 0.6, { type: "PLATE" });
+          addMember("JD", `JD-Haunch-${i+1}-S${s+1}L`, cloneGeo(haunchGeo), [xL + 0.85, H - 0.12, z], [0, 0, -0.22], 1.4, { type: "PLATE" });
+          addMember("JD", `JD-Haunch-${i+1}-S${s+1}R`, cloneGeo(haunchGeo), [xR - 0.85, H - 0.12, z], [0, 0, 0.22], 1.4, { type: "PLATE" });
+          addMember("JD", `JD-RidgePlate-${i+1}-S${s+1}`, cloneGeo(endPlateGeo), [xMid, ridgeH, z], [0, 0, 0], 0.6, { type: "PLATE" });
 
           // Crane Corbels (吊车牛腿)
           if (params.craneTon > 0) {
-            addMember("JD", `JD-Corbel-${i+1}-S${s+1}L`, corbelGeo.clone(), [xL + 0.55, craneH - craneSec.H/2 - 0.26, z], [0, 0, 0], 0.95, { type: "PLATE" });
-            addMember("JD", `JD-Corbel-${i+1}-S${s+1}R`, corbelGeo.clone(), [xR - 0.55, craneH - craneSec.H/2 - 0.26, z], [0, 0, 0], 0.95, { type: "PLATE" });
+            addMember("JD", `JD-Corbel-${i+1}-S${s+1}L`, cloneGeo(corbelGeo), [xL + 0.55, craneH - craneSec.H/2 - 0.26, z], [0, 0, 0], 0.95, { type: "PLATE" });
+            addMember("JD", `JD-Corbel-${i+1}-S${s+1}R`, cloneGeo(corbelGeo), [xR - 0.55, craneH - craneSec.H/2 - 0.26, z], [0, 0, 0], 0.95, { type: "PLATE" });
           }
         }
       }
@@ -963,8 +1043,8 @@
           const xL = xLines[s], xR = xLines[s+1];
           for (let i = 0; i < N; i++) {
             const zMid = (zLines[i] + zLines[i+1]) / 2;
-            addMember("DCL", `DCL-S${s+1}L-${i+1}`, craneGeo.clone(), [xL + 0.85, craneH, zMid], [0, 0, 0], B, { type: "H", h: craneSec.H, b: craneSec.B, axis: "Z" });
-            addMember("DCL", `DCL-S${s+1}R-${i+1}`, craneGeo.clone(), [xR - 0.85, craneH, zMid], [0, 0, 0], B, { type: "H", h: craneSec.H, b: craneSec.B, axis: "Z" });
+            addMember("DCL", `DCL-S${s+1}L-${i+1}`, cloneGeo(craneGeo), [xL + 0.85, craneH, zMid], [0, 0, 0], B, { type: "H", h: craneSec.H, b: craneSec.B, axis: "Z" });
+            addMember("DCL", `DCL-S${s+1}R-${i+1}`, cloneGeo(craneGeo), [xR - 0.85, craneH, zMid], [0, 0, 0], B, { type: "H", h: craneSec.H, b: craneSec.B, axis: "Z" });
           }
         }
       }
@@ -987,11 +1067,11 @@
       // 4. Roof Purlins STRICTLY PERPENDICULAR to pitched rafters (RULE 1) + Knee Braces (隅撑)
       const purlinSpacing = 1.5;
       const numPurlins = Math.max(3, Math.floor((S / 2 - 0.6) / purlinSpacing));
-      const pGeo = new THREE.BoxGeometry(0.08, 0.20, L + 0.6);
+      const pGeo = mkBox(0.08, 0.20, L + 0.6);
       const normalOffset = rafSec.H / 2 + 0.10;
       const sinA = Math.sin(angle), cosA = Math.cos(angle);
-      const qPurlinL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), angle);
-      const qPurlinR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -angle);
+      const qPurlinL = mkAxisQuat(0, 0, 1, angle);
+      const qPurlinR = mkAxisQuat(0, 0, 1, -angle);
 
       for (let s = 0; s < numSpans; s++) {
         const xL = xLines[s], xR = xLines[s+1], xMid = (xL + xR) / 2;
@@ -999,8 +1079,8 @@
           const dx = (k / (numPurlins + 0.35)) * (S / 2);
           const xBaseL = xMid - dx, xBaseR = xMid + dx;
           const yBase = ridgeH - dx * params.slope;
-          addMember("LT", `LT-S${s+1}L-${k}`, pGeo.clone(), [xBaseL - normalOffset * sinA, yBase + normalOffset * cosA, 0], null, L + 0.6, { type: "BOX", w: 0.08, h: 0.20, l: L }, qPurlinL);
-          addMember("LT", `LT-S${s+1}R-${k}`, pGeo.clone(), [xBaseR + normalOffset * sinA, yBase + normalOffset * cosA, 0], null, L + 0.6, { type: "BOX", w: 0.08, h: 0.20, l: L }, qPurlinR);
+          addMember("LT", `LT-S${s+1}L-${k}`, cloneGeo(pGeo), [xBaseL - normalOffset * sinA, yBase + normalOffset * cosA, 0], null, L + 0.6, { type: "BOX", w: 0.08, h: 0.20, l: L }, qPurlinL);
+          addMember("LT", `LT-S${s+1}R-${k}`, cloneGeo(pGeo), [xBaseR + normalOffset * sinA, yBase + normalOffset * cosA, 0], null, L + 0.6, { type: "BOX", w: 0.08, h: 0.20, l: L }, qPurlinR);
 
           // Knee braces (隅撑) every 2nd purlin at every frame line
           if (k % 2 === 0 && k < numPurlins) {
@@ -1016,16 +1096,16 @@
       // 5. Side Wall Girts + Full-Height Gable End Wall Girts incl. Triangular Gable Zone (RULE 2)
       const girtHList = [];
       for (let gy = 1.5; gy <= H - 0.5; gy += 1.5) girtHList.push(gy);
-      const sideGirtGeo = new THREE.BoxGeometry(0.18, 0.08, L);
+      const sideGirtGeo = mkBox(0.18, 0.08, L);
       girtHList.forEach((gy, gi) => {
-        addMember("QLT", `QLT-SideL-${gi+1}`, sideGirtGeo.clone(), [-halfW - 0.28, gy, 0], [0, 0, 0], L, { type: "BOX", w: 0.18, h: 0.08, l: L });
-        addMember("QLT", `QLT-SideR-${gi+1}`, sideGirtGeo.clone(), [halfW  + 0.28, gy, 0], [0, 0, 0], L, { type: "BOX", w: 0.18, h: 0.08, l: L });
+        addMember("QLT", `QLT-SideL-${gi+1}`, cloneGeo(sideGirtGeo), [-halfW - 0.28, gy, 0], [0, 0, 0], L, { type: "BOX", w: 0.18, h: 0.08, l: L });
+        addMember("QLT", `QLT-SideR-${gi+1}`, cloneGeo(sideGirtGeo), [halfW  + 0.28, gy, 0], [0, 0, 0], L, { type: "BOX", w: 0.18, h: 0.08, l: L });
       });
 
       [-halfL - 0.24, halfL + 0.24].forEach((zG, eIdx) => {
         const tag = eIdx === 0 ? "N" : "S";
         girtHList.forEach((gy, gi) => {
-          addMember("QLT", `SQLT-${tag}-${gi+1}`, new THREE.BoxGeometry(totalW, 0.08, 0.18), [0, gy, zG], [0, 0, 0], totalW, { type: "BOX", w: totalW, h: 0.08, l: 0.18 });
+          addMember("QLT", `SQLT-${tag}-${gi+1}`, mkBox(totalW, 0.08, 0.18), [0, gy, zG], [0, 0, 0], totalW, { type: "BOX", w: totalW, h: 0.08, l: 0.18 });
         });
         // Triangular gable zone per span
         for (let s = 0; s < numSpans; s++) {
@@ -1033,7 +1113,7 @@
           for (let gy = H + 0.75; gy < ridgeH - 0.25; gy += 1.15) {
             const segW = 2 * ((ridgeH - gy) / params.slope) - 0.4;
             if (segW > 2.0) {
-              addMember("QLT", `SQLT-${tag}-Tri-S${s+1}-${gy.toFixed(1)}`, new THREE.BoxGeometry(segW, 0.08, 0.18), [xMid, gy, zG], [0, 0, 0], segW, { type: "BOX", w: segW, h: 0.08, l: 0.18 });
+              addMember("QLT", `SQLT-${tag}-Tri-S${s+1}-${gy.toFixed(1)}`, mkBox(segW, 0.08, 0.18), [xMid, gy, zG], [0, 0, 0], segW, { type: "BOX", w: segW, h: 0.08, l: 0.18 });
             }
           }
         }
@@ -1083,7 +1163,7 @@
       const beamSec = MEMBER_SPECS.ZJL.sec;
       const secSec = MEMBER_SPECS.CJL.sec;
 
-      const colGeo = new THREE.BoxGeometry(colSec.B, totalH, colSec.H);
+      const colGeo = mkBox(colSec.B, totalH, colSec.H);
       const beamXGeo = createHSectionGeo(beamSec.H, beamSec.B, beamSec.tw, beamSec.tf, xSpanW);
       const beamZGeo = createHSectionGeo(beamSec.H, beamSec.B, beamSec.tw, beamSec.tf, yBayL);
       const secBeamGeo = createHSectionGeo(secSec.H, secSec.B, secSec.tw, secSec.tf, xSpanW);
@@ -1091,7 +1171,7 @@
       // 1. Columns + Foundations
       for (let i = 0; i <= xSpans; i++) {
         for (let j = 0; j <= yBays; j++) {
-          addMember("KZ", `KZ-${i+1}-${j+1}`, colGeo.clone(), [xLines[i], totalH/2, zLines[j]], [0, 0, 0], totalH, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
+          addMember("KZ", `KZ-${i+1}-${j+1}`, cloneGeo(colGeo), [xLines[i], totalH/2, zLines[j]], [0, 0, 0], totalH, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
           addPedestal(xLines[i], zLines[j], colSec.B * 2.4, colSec.H * 2.4, 0.55, true);
         }
       }
@@ -1103,14 +1183,14 @@
         for (let i = 0; i < xSpans; i++) {
           const xm = (xLines[i] + xLines[i+1]) / 2;
           for (let j = 0; j <= yBays; j++) {
-            addMember("ZJL", `ZJL-F${fl}-X${i+1}-${j+1}`, beamXGeo.clone(), [xm, y - beamSec.H/2, zLines[j]], [0, Math.PI/2, 0], xSpanW, { type: "H", h: beamSec.H, b: beamSec.B, axis: "X" });
+            addMember("ZJL", `ZJL-F${fl}-X${i+1}-${j+1}`, cloneGeo(beamXGeo), [xm, y - beamSec.H/2, zLines[j]], [0, Math.PI/2, 0], xSpanW, { type: "H", h: beamSec.H, b: beamSec.B, axis: "X" });
           }
         }
         // Z-direction primary beams
         for (let i = 0; i <= xSpans; i++) {
           for (let j = 0; j < yBays; j++) {
             const zm = (zLines[j] + zLines[j+1]) / 2;
-            addMember("ZJL", `ZJL-F${fl}-Z${i+1}-${j+1}`, beamZGeo.clone(), [xLines[i], y - beamSec.H/2, zm], [0, 0, 0], yBayL, { type: "H", h: beamSec.H, b: beamSec.B, axis: "Z" });
+            addMember("ZJL", `ZJL-F${fl}-Z${i+1}-${j+1}`, cloneGeo(beamZGeo), [xLines[i], y - beamSec.H/2, zm], [0, 0, 0], yBayL, { type: "H", h: beamSec.H, b: beamSec.B, axis: "Z" });
           }
         }
         // Secondary floor beams (2 per bay)
@@ -1119,12 +1199,12 @@
           for (let j = 0; j < yBays; j++) {
             [1/3, 2/3].forEach((frac, fi) => {
               const zs = zLines[j] + yBayL * frac;
-              addMember("CJL", `CJL-F${fl}-${i+1}-${j+1}-${fi+1}`, secBeamGeo.clone(), [xm, y - secSec.H/2, zs], [0, Math.PI/2, 0], xSpanW, { type: "H", h: secSec.H, b: secSec.B, axis: "X" });
+              addMember("CJL", `CJL-F${fl}-${i+1}-${j+1}-${fi+1}`, cloneGeo(secBeamGeo), [xm, y - secSec.H/2, zs], [0, Math.PI/2, 0], xSpanW, { type: "H", h: secSec.H, b: secSec.B, axis: "X" });
             });
           }
         }
         // Composite Deck Slab (semi-transparent)
-        const slabGeo = new THREE.BoxGeometry(totalW - 0.1, 0.12, totalL - 0.1);
+        const slabGeo = mkBox(totalW - 0.1, 0.12, totalL - 0.1);
         addMember("SLAB", `LB-F${fl}`, slabGeo, [0, y + 0.06, 0], [0, 0, 0], totalW * totalL / 10, { type: "BOX", w: totalW, h: 0.12, l: totalL }, null, 0.24);
       }
 
@@ -1159,7 +1239,7 @@
       const colSec = MEMBER_SPECS.GZ.sec;
       const chordR = MEMBER_SPECS.SXG.sec.D / 2;
       const webR = MEMBER_SPECS.FG.sec.D / 2;
-      const colGeo = new THREE.BoxGeometry(colSec.B, H, colSec.H);
+      const colGeo = mkBox(colSec.B, H, colSec.H);
 
       // Number of panels along span (even number, ~3m-4m per panel)
       const panels = Math.max(8, Math.round(S / 3.5 / 2) * 2);
@@ -1172,8 +1252,8 @@
       // 1. Columns + Trusses
       for (let i = 0; i <= N; i++) {
         const z = zLines[i];
-        addMember("GZ", `GZ-${i+1}L`, colGeo.clone(), [-halfW, H/2, z], [0, 0, 0], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
-        addMember("GZ", `GZ-${i+1}R`, colGeo.clone(), [halfW,  H/2, z], [0, 0, 0], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
+        addMember("GZ", `GZ-${i+1}L`, cloneGeo(colGeo), [-halfW, H/2, z], [0, 0, 0], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
+        addMember("GZ", `GZ-${i+1}R`, cloneGeo(colGeo), [halfW,  H/2, z], [0, 0, 0], H, { type: "H", h: colSec.H, b: colSec.B, axis: "Y" });
         addPedestal(-halfW, z, 1.3, 1.3, 0.55, true);
         addPedestal(halfW,  z, 1.3, 1.3, 0.55, true);
 
@@ -1194,10 +1274,10 @@
       }
 
       // 2. Roof Purlins aligned to truss top chord nodes
-      const purlinGeo = new THREE.BoxGeometry(0.10, 0.22, L + 0.6);
+      const purlinGeo = mkBox(0.10, 0.22, L + 0.6);
       for (let k = 0; k <= panels; k++) {
         const x = -halfW + k * dx;
-        addMember("LT", `LT-${k+1}`, purlinGeo.clone(), [x, getTopY(x) + chordR + 0.11, 0], [0, 0, 0], L + 0.6, { type: "BOX", w: 0.10, h: 0.22, l: L });
+        addMember("LT", `LT-${k+1}`, cloneGeo(purlinGeo), [x, getTopY(x) + chordR + 0.11, 0], [0, 0, 0], L + 0.6, { type: "BOX", w: 0.10, h: 0.22, l: L });
       }
 
       // 3. Roof Horizontal Bracing, Inter-Truss Vertical Bracing & Column X-Bracing
@@ -1318,6 +1398,7 @@
         btn.addEventListener("click", () => {
           const target = interactiveMeshes.find(m => m.userData.specKey === k);
           if (target) { selectMember(target, true); showToast(`已选中 ${target.userData.label}`); }
+          else { selectMember({ userData: { specKey: k, label: MEMBER_SPECS[k].code } }, true); showToast(`已查看 ${MEMBER_SPECS[k].name}`); }
         });
         pickWrap.appendChild(btn);
       });
@@ -1346,7 +1427,7 @@
 
       // Respect active layer checkboxes & color mode
       document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => {
-        layers[chk.dataset.layer].visible = chk.checked;
+        if (layers[chk.dataset.layer]) layers[chk.dataset.layer].visible = chk.checked;
       });
       applyColorMode();
     }
@@ -1558,17 +1639,24 @@
     }
 
     // =========================================================================
-    // 8. Orbit Controls, Raycasting, Selection & Color Mode
+    // 8. Orbit Controls, Raycasting, Selection & Color Mode (WebGL-Guarded)
     // =========================================================================
     const camState = {
-      target: new THREE.Vector3(0, 5.5, 0),
-      goalTarget: new THREE.Vector3(0, 5.5, 0),
-      spherical: new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2),
-      goalSpherical: new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2),
+      target: null, goalTarget: null, spherical: null, goalSpherical: null,
       dragging: false, panning: false, lastX: 0, lastY: 0, downX: 0, downY: 0
     };
 
+    function initCamState() {
+      if (!has3D) return;
+      camState.target = new THREE.Vector3(0, 5.5, 0);
+      camState.goalTarget = new THREE.Vector3(0, 5.5, 0);
+      camState.spherical = new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2);
+      camState.goalSpherical = new THREE.Spherical(56, Math.PI / 3.1, Math.PI / 4.2);
+      syncCamera(true);
+    }
+
     function syncCamera(immediate = false) {
+      if (!has3D || !camState.target) return;
       const k = immediate ? 1 : 0.14;
       camState.target.lerp(camState.goalTarget, k);
       camState.spherical.radius += (camState.goalSpherical.radius - camState.spherical.radius) * k;
@@ -1578,7 +1666,6 @@
       camera.position.copy(camState.target).add(offset);
       camera.lookAt(camState.target);
     }
-    syncCamera(true);
 
     viewport.addEventListener("contextmenu", e => e.preventDefault());
     viewport.addEventListener("pointerdown", e => {
@@ -1588,7 +1675,7 @@
       camState.lastY = camState.downY = e.clientY;
     });
     window.addEventListener("pointermove", e => {
-      if (!camState.dragging) return;
+      if (!has3D || !camState.dragging || !camState.goalSpherical) return;
       const dx = e.clientX - camState.lastX, dy = e.clientY - camState.lastY;
       camState.lastX = e.clientX; camState.lastY = e.clientY;
       if (camState.panning) {
@@ -1609,13 +1696,11 @@
     });
     viewport.addEventListener("wheel", e => {
       e.preventDefault();
-      camState.goalSpherical.radius = Math.max(12, Math.min(200, camState.goalSpherical.radius * (1 + Math.sign(e.deltaY) * 0.1)));
+      if (has3D && camState.goalSpherical) camState.goalSpherical.radius = Math.max(12, Math.min(200, camState.goalSpherical.radius * (1 + Math.sign(e.deltaY) * 0.1)));
     }, { passive: false });
 
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-
     function pickMesh(clientX, clientY) {
+      if (!has3D || !renderer) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -1894,7 +1979,7 @@
         syncControlsFromParams();
         rebuildStructure();
         syncUrlFromParams();
-        camState.goalSpherical.radius = Math.max(52, params.span * params.spansCount * 1.45);
+        if (has3D && camState.goalSpherical) camState.goalSpherical.radius = Math.max(52, params.span * params.spansCount * 1.45);
         showToast(`已切换至 ${btn.textContent} 体系`);
       });
     });
@@ -1964,16 +2049,15 @@
         document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         const p = VIEW_PRESETS[btn.dataset.view]();
-        camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
-        camState.goalSpherical.set(p.radius, p.phi, p.theta);
+        if (has3D && camState.goalTarget) { camState.goalTarget.set(p.target[0], p.target[1], p.target[2]); camState.goalSpherical.set(p.radius, p.phi, p.theta); }
       });
     });
 
     document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => {
-      chk.addEventListener("change", () => { layers[chk.dataset.layer].visible = chk.checked; });
+      chk.addEventListener("change", () => { if (layers[chk.dataset.layer]) layers[chk.dataset.layer].visible = chk.checked; });
     });
     document.getElementById("btn-reset-layers").addEventListener("click", () => {
-      document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => { chk.checked = true; layers[chk.dataset.layer].visible = true; });
+      document.querySelectorAll("#layer-toggles input[type='checkbox']").forEach(chk => { chk.checked = true; if (layers[chk.dataset.layer]) layers[chk.dataset.layer].visible = true; });
     });
 
     document.querySelectorAll(".color-btn").forEach(btn => {
@@ -2024,7 +2108,8 @@
     });
 
     document.getElementById("btn-export-obj").addEventListener("click", () => {
-      let obj = `# Steel Structure 3D Model v3.0 (${params.system})\n`;
+      if (!has3D) { showToast("当前无 3D 视口，请使用导出 IFC4 或 BOM"); return; }
+      let obj = `# Steel Structure 3D Model v3.0.1 (${params.system})\n`;
       let vOffset = 1; const v = new THREE.Vector3();
       scene.updateMatrixWorld(true);
       interactiveMeshes.forEach(mesh => {
@@ -2059,19 +2144,46 @@
     }
 
     function onResize() {
+      if (!has3D || !camera || !renderer) return;
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight, false);
     }
     window.addEventListener("resize", onResize);
-    onResize();
 
+    let animRunning = false;
+    function startAnimateLoop() {
+      if (animRunning || !has3D) return;
+      animRunning = true;
+      function animate() {
+        if (!has3D) { animRunning = false; return; }
+        requestAnimationFrame(animate);
+        syncCamera(false);
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // Step 1: Always boot UI, URL params, city loads & dynamic engineering sizing first!
     applyUrlParams();
     syncControlsFromParams();
-    rebuildStructure();
-    if (window.lucide) window.lucide.createIcons();
-    function animate() { requestAnimationFrame(animate); syncCamera(false); renderer.render(scene, camera); }
-    animate();
+    if (window.lucide) { try { window.lucide.createIcons(); } catch (_) {} }
+
+    // Step 2: Initialize 3D WebGL safely (with automatic multi-CDN fallback if Three.js missed)
+    if (init3DEngine()) {
+      initCamState();
+      onResize();
+      rebuildStructure();
+      startAnimateLoop();
+    } else {
+      rebuildStructure();
+      if (typeof THREE === "undefined") {
+        loadThreeFallbackCDN([
+          "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+          "https://unpkg.com/three@0.128.0/build/three.min.js"
+        ], 0);
+      }
+    }
   </script>
 </body>
 </html>
